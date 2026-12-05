@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analisador de Jogos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: painel de trader, direto
+   IDEA: prancheta de scout com placar
+   COLOUR: verde gramado escuro, branco, amarelo cartão */
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f2,#0b1410);--card:light-dark(#fff,#13211a);--ink:light-dark(#0e1a14,#e8f1ec);--mut:light-dark(#5b6b62,#8fa398);--line:light-dark(#dbe3dd,#22362b);--g:#11a35a;--d:#d9a400;--l:#e0453a;--acc:#ffd23f;--pitch:#0f5132}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:.3px}
+header{background:var(--pitch);color:#fff;padding:18px max(4vw,14px);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:30px}
+header small{opacity:.8}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+input,select,button{font:inherit;font-size:15px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--g);border-color:var(--g);color:#fff}
+.chip{border-radius:99px}
+.chip.on{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.list{max-height:78vh;overflow:auto}
+.lg{padding:8px 12px;background:light-dark(#e9f0eb,#0f1c15);font-size:13px;font-weight:600;color:var(--mut);position:sticky;top:0}
+.ev{display:grid;grid-template-columns:46px 1fr auto;gap:8px;padding:9px 12px;border-top:1px solid var(--line);cursor:pointer;align-items:center}
+.ev:hover,.ev.sel{background:light-dark(#eef7f1,#183026)}
+.ev .t{font-size:13px;color:var(--mut)}
+.ev .sc{font-weight:700;font-family:"Barlow Condensed";font-size:18px}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+.hero{background:var(--pitch);color:#fff;padding:18px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center}
+.hero h2{margin:0;font-size:clamp(20px,3vw,30px);line-height:1.05}
+.verdict{font-size:clamp(28px,4vw,44px);font-weight:700;color:var(--acc);line-height:1}
+.sec{padding:16px;border-top:1px solid var(--line)}
+.prob{display:flex;height:38px;border-radius:10px;overflow:hidden;font-weight:700;color:#fff;font-size:14px}
+.prob div{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:12px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font-family:"Barlow Condensed";font-size:24px}
+.kpi span{font-size:12px;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:640px){.two{grid-template-columns:minmax(0,1fr)}.hero{grid-template-columns:1fr}}
+.form{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}
+.f{width:22px;height:22px;border-radius:5px;color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.W{background:var(--g)}.D{background:var(--d)}.L{background:var(--l)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:4px 3px;border-top:1px solid var(--line)}
+td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;background:light-dark(#e9f0eb,#22362b)}
+.tag.hot{background:var(--l);color:#fff}.tag.mid{background:var(--d);color:#111}
+.note{font-size:12px;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);max-width:480px;width:92vw}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-3px}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Analisador de Jogos</h1><small>Brasil e mundo · últimos 20 jogos · importância · palpite</small></div>
+  <div class="bar" style="margin:0">
+    <span id="modo" class="tag"></span>
+    <button id="cfgBtn">Chave da API</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="bar">
+    <select id="dia">
+      <option value="-1">Ontem</option><option value="0" selected>Hoje</option>
+      <option value="1">Amanhã</option><option value="2">+2 dias</option><option value="3">+3 dias</option>
+    </select>
+    <button class="chip on" data-f="br">Brasil</button>
+    <button class="chip" data-f="top">Top mundo</button>
+    <button class="chip" data-f="all">Todos</button>
+    <input id="busca" placeholder="Buscar time ou liga" style="flex:1;min-width:160px">
+    <button class="pri" id="carregar">Atualizar jogos</button><span id="upd" class="note"></span>
+  </div>
+
+  <div class="grid">
+    <div class="panel list" id="lista"><div class="empty">Carregando…</div></div>
+    <div class="panel" id="analise"><div class="empty">Escolha um jogo na lista para ver a análise.</div></div>
+  </div>
+  <p class="note">Modelo estatístico (Poisson com forma ponderada, mando de campo e motivação pela tabela). É uma estimativa, não uma garantia de resultado.</p>
+</div>
+
+<dialog id="cfg">
+  <h3 style="margin-top:0">Fonte dos dados</h3>
+  <select id="prov" style="width:100%;margin-bottom:8px">
+    <option value="espn">ESPN — grátis, sem chave (recomendado)</option>
+    <option value="fl">FlashLive Sports — base do Meus Resultados (RapidAPI)</option>
+    <option value="afd">API-Football — chave direta (api-sports.io)</option>
+    <option value="afr">API-Football — via RapidAPI</option>
+  </select>
+  <p class="note">A ESPN não precisa de chave. FlashLive e API-Football pedem a sua chave.</p>
+  <input id="key" placeholder="Cole sua chave" style="width:100%">
+  <div class="bar" style="margin-top:12px;justify-content:flex-end">
+    <button id="cfgDemo">Usar demo</button><button class="pri" id="cfgOk">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+{
+const HOST='flashlive-sports.p.rapidapi.com', LOC='pt_BR', TZ=-3;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let selId=null;let KEY=store.get('fl_key')||'', PROV=store.get('fl_prov')||'espn', filtro='br', eventos=[], cache={};
+const TOP=['mexico','turquia','america do sul','inglaterra','england','espanha','spain','italia','italy','alemanha','germany','franca','france','portugal','argentina','holanda','netherlands','europa','europe','mundo','world','america do sul','south america','eua','usa','arabia saudita','saudi arabia'];
+const ESPN=()=>PROV==='espn', DEMO=()=>PROV==='demo'||(!ESPN()&&!KEY), AF=()=>PROV==='afd'||PROV==='afr';
+const setModo=()=>{$('#modo').textContent=DEMO()?'Demo — jogos fictícios':'Dados reais: '+({espn:'ESPN',fl:'FlashLive',afd:'API-Football',afr:'API-Football'})[PROV];$('#modo').className='tag'+(DEMO()?' hot':'')};setModo();
+// ---------- ESPN (sem chave) ----------
+const LIGAS=[['bra.1','Brasil','Brasileirão Série A'],['bra.2','Brasil','Brasileirão Série B'],['bra.copa_do_brazil','Brasil','Copa do Brasil'],
+ ['conmebol.libertadores','América do Sul','Libertadores'],['conmebol.sudamericana','América do Sul','Sul-Americana'],
+ ['eng.1','Inglaterra','Premier League'],['eng.2','Inglaterra','Championship'],['eng.fa','Inglaterra','FA Cup'],['esp.1','Espanha','LaLiga'],['ita.1','Itália','Serie A'],
+ ['ger.1','Alemanha','Bundesliga'],['fra.1','França','Ligue 1'],['por.1','Portugal','Liga Portugal'],['ned.1','Holanda','Eredivisie'],['tur.1','Turquia','Süper Lig'],
+ ['arg.1','Argentina','Liga Profesional'],['mex.1','México','Liga MX'],['usa.1','EUA','MLS'],['ksa.1','Arábia Saudita','Saudi Pro League'],
+ ['uefa.champions','Europa','Champions League'],['uefa.europa','Europa','Europa League'],['uefa.europa.conf','Europa','Conference League'],['fifa.cwc','Mundo','Mundial de Clubes']];
+const COPAS={Brasil:['bra.copa_do_brazil','conmebol.libertadores','conmebol.sudamericana'],Argentina:['conmebol.libertadores','conmebol.sudamericana'],
+ Inglaterra:['eng.fa','uefa.champions','uefa.europa'],Espanha:['uefa.champions','uefa.europa'],'Itália':['uefa.champions','uefa.europa'],Alemanha:['uefa.champions','uefa.europa'],
+ 'França':['uefa.champions','uefa.europa'],Portugal:['uefa.champions','uefa.europa'],Holanda:['uefa.champions','uefa.europa']};
+// tenta: direto -> função do Netlify -> proxies públicos; lembra a rota que funcionou
+const ROTAS=[u=>u, u=>'/.netlify/functions/espn?u='+encodeURIComponent(u), u=>'https://corsproxy.io/?url='+encodeURIComponent(u), u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u), u=>'https://api.codetabs.com/v1/proxy/?quest='+encodeURIComponent(u)];
+let rotaOk=+(store.get('fl_rota')||0);
+async function espnGet(url){
+  if(cache[url])return cache[url];
+  const ordem=[rotaOk,...ROTAS.keys()].filter((v,i,a)=>a.indexOf(v)===i);
+  let ult;
+  for(const i of ordem){
+    if(i===1&&location.protocol==='file:')continue;
+    try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),12000);
+      const r=await fetch(ROTAS[i](url),{signal:ctl.signal});clearTimeout(t);
+      if(r.status===404&&i===0)return cache[url]={};
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=JSON.parse(await r.text());
+      if(i!==rotaOk){rotaOk=i;store.set('fl_rota',i)}
+      return cache[url]=j;
+    }catch(e){ult=e}
+  }
+  throw new Error('sem acesso à ESPN ('+(ult&&ult.message)+')');
+}
+const sc=x=>{const s=x&&x.score;const v=s&&typeof s==='object'?(s.value??s.displayValue):s;return v===undefined||v===null||v===''?null:+v};
+function espnMap(ev,lg){
+  const c=(ev.competitions||[])[0]||{}, cs=c.competitors||[], H=cs.find(x=>x.homeAway==='home')||cs[0]||{}, A=cs.find(x=>x.homeAway==='away')||cs[1]||{};
+  const st=(ev.status||c.status||{}).type||{}, pre=st.state==='pre';
+  return {EVENT_ID:ev.id,START_TIME:Date.parse(ev.date)/1000,STAGE_TYPE:pre?'SCHEDULED':st.state,LIVE:st.state==='in'?(st.shortDetail||'Ao vivo'):'',FT:!!st.completed,
+   HOME_NAME:H.team?.displayName||'',AWAY_NAME:A.team?.displayName||'',HOME_PARTICIPANT_IDS:[H.team?.id||H.id],AWAY_PARTICIPANT_IDS:[A.team?.id||A.id],
+   HOME_SCORE_CURRENT:pre?null:sc(H),AWAY_SCORE_CURRENT:pre?null:sc(A),ROUND:[(c.notes||[]).map(n=>n.headline).join(' '),ev.season?.slug||''].join(' '),
+   _h:{pais:lg[1],liga:lg[2],slug:lg[0],season:ev.season?.year}};
+}
+async function afApi(path,params){
+  const qs=new URLSearchParams(params).toString(), ck='af'+path+'?'+qs; if(cache[ck]) return cache[ck];
+  const url=PROV==='afd'?'https://v3.football.api-sports.io'+path+'?'+qs:'https://api-football-v1.p.rapidapi.com/v3'+path+'?'+qs;
+  const hd=PROV==='afd'?{'x-apisports-key':KEY}:{'X-RapidAPI-Key':KEY,'X-RapidAPI-Host':'api-football-v1.p.rapidapi.com'};
+  const r=await fetch(url,{headers:hd}); if(!r.ok) throw new Error('API '+r.status);
+  const j=await r.json(); const er=j.errors&&Object.values(j.errors).join(' '); if(er) throw new Error(er);
+  return cache[ck]=j;
+}
+const afMap=f=>({EVENT_ID:f.fixture.id,START_TIME:f.fixture.timestamp,STAGE_TYPE:['NS','TBD','PST'].includes(f.fixture.status.short)?'SCHEDULED':'X',
+  HOME_NAME:f.teams.home.name,AWAY_NAME:f.teams.away.name,HOME_PARTICIPANT_IDS:[f.teams.home.id],AWAY_PARTICIPANT_IDS:[f.teams.away.id],
+  HOME_SCORE_CURRENT:f.goals.home,AWAY_SCORE_CURRENT:f.goals.away,FT:['FT','AET','PEN'].includes(f.fixture.status.short),ROUND:f.league.round,
+  _h:{pais:f.league.country,liga:f.league.name,lid:f.league.id,season:f.league.season}});
+const dataLocal=d=>{const x=new Date();x.setDate(x.getDate()+d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+
+// ---------- API ----------
+async function api(path,params){
+  const qs=new URLSearchParams({locale:LOC,...params}).toString();
+  const ck=path+'?'+qs; if(cache[ck]) return cache[ck];
+  const r=await fetch('https://'+HOST+path+'?'+qs,{headers:{'X-RapidAPI-Key':KEY,'X-RapidAPI-Host':HOST}});
+  if(!r.ok) throw new Error('API '+r.status+(r.status===429?' (limite de requisições)':r.status===403?' (chave inválida ou sem assinatura)':''));
+  return cache[ck]=await r.json();
+}
+// coleta qualquer objeto que pareça um evento, guardando o cabeçalho do torneio
+function coletarEventos(json){
+  const out=[];
+  const walk=(o,hdr)=>{
+    if(Array.isArray(o)) return o.forEach(x=>walk(x,hdr));
+    if(!o||typeof o!=='object') return;
+    if(o.EVENTS) hdr={liga:o.NAME||o.TOURNAMENT_NAME||'',pais:o.COUNTRY_NAME||'',stage:o.TOURNAMENT_STAGE_ID,season:o.TOURNAMENT_SEASON_ID||o.SEASON_ID,tmpl:o.TOURNAMENT_TEMPLATE_ID};
+    if(o.EVENT_ID&&(o.HOME_NAME||o.HOME_PARTICIPANT_NAME_ONE)) out.push({...o,_h:hdr||{}});
+    for(const k in o) if(typeof o[k]==='object') walk(o[k],hdr);
+  };
+  walk(json);return out;
+}
+const pid=(e,side)=>{const v=e[side+'_PARTICIPANT_IDS']||e[side+'_PARTICIPANT_ID']||e[side+'_ID'];return Array.isArray(v)?v[0]:v};
+const nome=(e,side)=>e[side+'_NAME']||e[side+'_PARTICIPANT_NAME_ONE']||'';
+const gols=(e,side)=>{const v=e[side+'_SCORE_FULL']??e[side+'_SCORE_CURRENT'];return v===undefined||v===''||v===null?null:+v};
+
+// ---------- Lista de jogos ----------
+async function carregar(silent){
+  if(silent!==true)$('#lista').innerHTML='<div class="empty"><span class="spin"></span> Carregando jogos…</div>';
+  try{
+    if(silent===true)cache={};
+    if(DEMO()){eventos=demoEventos();}
+    else if(ESPN()){const d=dataLocal(+$('#dia').value).replace(/-/g,'');
+      await espnGet('https://site.api.espn.com/apis/site/v2/sports/soccer/'+LIGAS[0][0]+'/scoreboard?dates='+d).catch(()=>{});
+      const rs=await Promise.allSettled(LIGAS.map(lg=>espnGet('https://site.api.espn.com/apis/site/v2/sports/soccer/'+lg[0]+'/scoreboard?dates='+d).then(j=>(j.events||[]).map(ev=>espnMap(ev,lg)))));
+      const ok=rs.filter(r=>r.status==='fulfilled');
+      if(!ok.length)throw new Error('não foi possível acessar a ESPN. Verifique a internet ou publique no Netlify (pasta com a função espn).');
+      eventos=ok.flatMap(r=>r.value).sort((a,b)=>a.START_TIME-b.START_TIME);}
+    else if(AF()){const j=await afApi('/fixtures',{date:dataLocal(+$('#dia').value),timezone:'America/Sao_Paulo'});eventos=j.response.map(afMap);}
+    else{
+      const j=await api('/v1/events/list',{sport_id:1,timezone:TZ,indent_days:$('#dia').value});
+      eventos=coletarEventos(j);
+    }
+    eventos.sort((a,b)=>(a._h.pais+a._h.liga).localeCompare(b._h.pais+b._h.liga)||a.START_TIME-b.START_TIME);
+    render();$('#upd').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  }catch(e){$('#lista').innerHTML='<div class="empty">Erro: '+esc(e.message)+'</div>'}
+}
+function render(){
+  const q=norm($('#busca').value);
+  const ok=eventos.filter(e=>{
+    const p=norm(e._h.pais), l=norm(e._h.liga);
+    if(filtro==='br'&&!(p.includes('brasil')||p.includes('brazil'))) return false;
+    if(filtro==='top'&&!TOP.some(t=>p.includes(t))) return false;
+    if(q&&!(norm(nome(e,'HOME')+' '+nome(e,'AWAY')+' '+l+' '+p).includes(q))) return false;
+    return true;
+  });
+  const aviso=!DEMO()?'':'<div class="lg" style="background:var(--acc);color:#111">DEMONSTRAÇÃO: jogos e números fictícios. Clique em "Chave da API" para ver os jogos reais de hoje.</div>';
+  if(!ok.length){$('#lista').innerHTML=aviso+='<div class="empty">Nenhum jogo com esse filtro.</div>';return}
+  let html='',last='';
+  ok.forEach(e=>{
+    const g=e._h.pais+': '+e._h.liga;
+    if(g!==last){html+='<div class="lg">'+esc(g)+'</div>';last=g}
+    const d=new Date((e.START_TIME||0)*1000);
+    const hh=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+    const sh=gols(e,'HOME'),sa=gols(e,'AWAY');
+    html+='<div class="ev'+(String(e.EVENT_ID)===String(selId)?' sel':'')+'" data-id="'+esc(e.EVENT_ID)+'"><div class="t"'+(e.LIVE?' style="color:var(--l);font-weight:700"':'')+'>'+esc(e.LIVE||hh)+'</div><div>'+esc(nome(e,'HOME'))+'<br>'+esc(nome(e,'AWAY'))+'</div><div class="sc">'+(sh!==null&&e.STAGE_TYPE!=='SCHEDULED'?esc(sh)+'<br>'+esc(sa):'')+'</div></div>';
+  });
+  $('#lista').innerHTML=aviso+html;
+}
+
+// ---------- Últimos 20 jogos ----------
+async function ultimos(teamId,teamName,ev){
+  if(DEMO()) return demoUltimos(teamName);
+  let todos=[],page=1;
+  if(ESPN()){const y=ev._h.season||new Date().getFullYear(), base='https://site.api.espn.com/apis/site/v2/sports/soccer/';
+    const reqs=[[ev._h.slug,y],[ev._h.slug,y-1],...(COPAS[ev._h.pais]||[]).filter(s=>s!==ev._h.slug).map(s=>[s,y])];
+    const rs=await Promise.allSettled(reqs.map(([s,yy])=>espnGet(base+s+'/teams/'+teamId+'/schedule?season='+yy).then(j=>(j.events||[]).map(e=>espnMap(e,LIGAS.find(l=>l[0]===s)||[s,'',s])))));
+    todos=rs.filter(r=>r.status==='fulfilled').flatMap(r=>r.value).filter(e=>e.FT);page=99;}
+  if(AF()){const j=await afApi('/fixtures',{team:teamId,last:20,timezone:'America/Sao_Paulo'});todos=j.response.map(afMap).filter(e=>e.FT);page=99;}
+  while(todos.length<20&&page<=4){
+    const j=await api('/v1/teams/results',{sport_id:1,team_id:teamId,page});
+    const ev=coletarEventos(j); if(!ev.length) break;
+    todos=todos.concat(ev); page++;
+  }
+  const now=Date.now()/1000, vistos=new Set();
+  return todos.filter(e=>!vistos.has(e.EVENT_ID)&&vistos.add(e.EVENT_ID)&&gols(e,'HOME')!==null&&(e.START_TIME||0)<now)
+    .sort((a,b)=>b.START_TIME-a.START_TIME).slice(0,20)
+    .map(e=>{
+      const casa=pid(e,'HOME')?pid(e,'HOME')===teamId:norm(nome(e,'HOME'))===norm(teamName);
+      const gf=casa?gols(e,'HOME'):gols(e,'AWAY'), ga=casa?gols(e,'AWAY'):gols(e,'HOME');
+      return {data:e.START_TIME,adv:casa?nome(e,'AWAY'):nome(e,'HOME'),casa,gf,ga,res:gf>ga?'W':gf<ga?'L':'D',liga:e._h.liga||''};
+    });
+}
+function perfil(js){
+  const p={n:js.length};let w=0,pts=0,gf=0,ga=0,hw=0,hgf=0,hga=0,aw=0,agf=0,aga=0,cs=0,btts=0,o25=0;
+  js.forEach((j,i)=>{const k=Math.pow(0.93,i);w+=k;pts+=k*(j.res==='W'?3:j.res==='D'?1:0);gf+=k*j.gf;ga+=k*j.ga;
+    if(j.casa){hw+=k;hgf+=k*j.gf;hga+=k*j.ga}else{aw+=k;agf+=k*j.gf;aga+=k*j.ga}
+    if(j.ga===0)cs++; if(j.gf>0&&j.ga>0)btts++; if(j.gf+j.ga>2)o25++;});
+  p.ppg=w?pts/w:1.3;p.gf=w?gf/w:1.3;p.ga=w?ga/w:1.3;
+  const blend=(v,ww,b)=>ww>=2.5?0.6*v/ww+0.4*b:b;
+  p.hgf=blend(hgf,hw,p.gf);p.hga=blend(hga,hw,p.ga);p.agf=blend(agf,aw,p.gf);p.aga=blend(aga,aw,p.ga);
+  ['W','D','L'].forEach(r=>p[r]=js.filter(j=>j.res===r).length);
+  p.cs=cs;p.btts=btts;p.o25=o25;p.f5=js.slice(0,5).map(j=>j.res);
+  return p;
+}
+
+// ---------- Importância (tabela) ----------
+async function tabela(ev,det){
+  if(DEMO()) return demoTabela(ev);
+  if(ESPN()){try{const j=await espnGet('https://site.api.espn.com/apis/v2/sports/soccer/'+ev._h.slug+'/standings'+(ev._h.season?'?season='+ev._h.season:''));
+    const ents=[];const walk=o=>{if(Array.isArray(o))return o.forEach(walk);if(!o||typeof o!=='object')return;if(Array.isArray(o.entries))ents.push(o.entries);for(const k in o)if(k!=='entries'&&typeof o[k]==='object')walk(o[k])};walk(j);
+    if(!ents.length)return null;const tab=ents.sort((a,b)=>b.length-a.length)[0];
+    const st=(e,n)=>{const s=(e.stats||[]).find(x=>x.name===n||x.type===n);return s?+s.value:NaN};
+    return tab.map((e,i)=>({id:e.team?.id,nome:e.team?.displayName,pos:st(e,'rank')||i+1,pts:st(e,'points')||0,j:st(e,'gamesPlayed')||0})).sort((a,b)=>a.pos-b.pos)}catch(e){return null}}
+  if(AF()){try{const j=await afApi('/standings',{league:ev._h.lid,season:ev._h.season});const g=(j.response[0]?.league?.standings||[]).flat();
+    return g.map(o=>({id:o.team.id,nome:o.team.name,pos:+o.rank,pts:+o.points,j:+(o.all?.played||0)})).sort((a,b)=>a.pos-b.pos)}catch(e){return null}}
+  const t=(det&&det.DATA&&det.DATA.TOURNAMENT)||{};
+  const stage=t.TOURNAMENT_STAGE_ID||ev._h.stage, season=t.TOURNAMENT_SEASON_ID||t.SEASON_ID||ev._h.season;
+  if(!stage||!season) return null;
+  try{
+    const j=await api('/v1/tournaments/standings',{standing_type:'overall',tournament_stage_id:stage,tournament_season_id:season});
+    const rows=[];const walk=o=>{if(Array.isArray(o))return o.forEach(walk);if(!o||typeof o!=='object')return;
+      if((o.RANKING!==undefined||o.RANK!==undefined)&&o.POINTS!==undefined)rows.push({id:o.TEAM_ID||o.PARTICIPANT_ID,nome:o.TEAM_NAME||o.PARTICIPANT_NAME||o.NAME,pos:+(o.RANKING??o.RANK),pts:+o.POINTS,j:+(o.MATCHES_PLAYED??o.MATCHES??0)});
+      for(const k in o)if(typeof o[k]==='object')walk(o[k]);};
+    walk(j);
+    const seen=new Set();return rows.filter(r=>!seen.has(r.pos+'|'+r.nome)&&seen.add(r.pos+'|'+r.nome)).sort((a,b)=>a.pos-b.pos);
+  }catch(e){return null}
+}
+function contexto(rows,id,name,stageTxt){
+  const s=norm(stageTxt);
+  if(/final|semi|quart|oitav|play-?off|mata|knockout|round of|16 avos|eliminat/.test(s)) return {tag:'Mata-mata: vida ou morte',mot:1,cls:'hot'};
+  if(!rows||!rows.length) return {tag:'Sem tabela disponível',mot:0.5,cls:''};
+  const me=rows.find(r=>r.id&&r.id===id)||rows.find(r=>norm(r.nome)===norm(name));
+  if(!me) return {tag:'Fora da tabela',mot:0.5,cls:''};
+  const n=rows.length, rest=Math.max(0,(n-1)*2-me.j), maxPts=rest*3;
+  const lider=rows[0].pts, zr=Math.max(1,n-3)-1, linhaRebx=rows[zr-1]?rows[zr-1].pts:0;
+  const vagaPos=Math.max(1,Math.ceil(n*0.3)), vagaPts=rows[vagaPos-1].pts;
+  const fim=rest<=6?' (reta final)':'';
+  if(me.pos>=n-3||me.pts-linhaRebx<=4&&me.pos>n/2) return {tag:'Luta contra o rebaixamento'+fim,mot:rest<=6?1:0.9,cls:'hot',me,n,rest};
+  if(me.pos<=3&&lider-me.pts<=Math.max(3,maxPts*0.4)) return {tag:(me.pos===1?'Líder · briga pelo título':'Briga pelo título')+fim,mot:rest<=6?0.95:0.85,cls:'hot',me,n,rest};
+  if(me.pos<=vagaPos||vagaPts-me.pts<=6) return {tag:'Briga por vaga continental'+fim,mot:0.7,cls:'mid',me,n,rest};
+  if(rest>0&&rest*3<Math.min(vagaPts-me.pts,me.pts-linhaRebx)) return {tag:'Sem objetivo na tabela',mot:0.15,cls:'',me,n,rest};
+  return {tag:'Meio de tabela',mot:0.35,cls:'',me,n,rest};
+}
+
+// ---------- Modelo ----------
+const pois=(k,l)=>{let f=1;for(let i=2;i<=k;i++)f*=i;return Math.exp(-l)*Math.pow(l,k)/f};
+function prever(ph,pa,ch,ca){
+  let lh=(ph.hgf+pa.aga)/2, la=(pa.agf+ph.hga)/2;
+  const forma=(ph.ppg-pa.ppg)/3; lh*=1+0.12*forma; la*=1-0.12*forma;
+  const mot=ch.mot-ca.mot; lh*=1+0.10*mot; la*=1-0.10*mot;
+  lh=Math.min(Math.max(lh,0.2),4); la=Math.min(Math.max(la,0.2),4);
+  let H=0,D=0,A=0,O=0,B=0,tot=0,best=[0,0,0];
+  for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){let p=pois(i,lh)*pois(j,la);if(i===j&&i<=1)p*=1.08;tot+=p;
+    if(i>j)H+=p;else if(i===j)D+=p;else A+=p; if(i+j>2)O+=p; if(i&&j)B+=p; if(p>best[2])best=[i,j,p];}
+  H/=tot;D/=tot;A/=tot;O/=tot;B/=tot;
+  let v,pv;
+  if(D>=Math.max(H,A)-0.03&&Math.abs(H-A)<0.12){v='EMPATE';pv=D}else if(H>=A){v='VITÓRIA MANDANTE';pv=H}else{v='VITÓRIA VISITANTE';pv=A}
+  const conf=pv>=0.55?'Alta':pv>=0.45?'Média':'Baixa';
+  return {lh,la,H,D,A,O,B,placar:best[0]+' x '+best[1],v,conf};
+}
+
+// ---------- Análise ----------
+async function analisar(id){
+  const ev=eventos.find(e=>String(e.EVENT_ID)===String(id)); if(!ev) return; selId=id;
+  document.querySelectorAll('.ev').forEach(x=>x.classList.toggle('sel',x.dataset.id===String(id)));
+  const box=$('#analise'); box.innerHTML='<div class="empty"><span class="spin"></span> Buscando os últimos 20 jogos de cada time…</div>';
+  try{
+    let det=null;
+    if(PROV==='fl'&&KEY){try{det=await api('/v1/events/data',{event_id:ev.EVENT_ID})}catch(e){}}
+    const de=det&&det.DATA&&det.DATA.EVENT||{};
+    const hid=pid(ev,'HOME')||pid(de,'HOME'), aid=pid(ev,'AWAY')||pid(de,'AWAY');
+    const hn=nome(ev,'HOME'), an=nome(ev,'AWAY');
+    if(!DEMO()&&(!hid||!aid)) throw new Error('A API não retornou o ID dos times deste jogo.');
+    const [jh,ja,rows]=await Promise.all([ultimos(hid,hn,ev),ultimos(aid,an,ev),tabela(ev,det)]);
+    const stageTxt=[ev.ROUND,de.ROUND,ev._h.liga,ev.STAGE].filter(Boolean).join(' ');
+    const ph=perfil(jh), pa=perfil(ja), ch=contexto(rows,hid,hn,stageTxt), ca=contexto(rows,aid,an,stageTxt);
+    const r=prever(ph,pa,ch,ca);
+    const imp=Math.max(ch.mot,ca.mot), impTxt=imp>=0.9?'ALTA':imp>=0.6?'MÉDIA':'BAIXA';
+    const pc=x=>Math.round(x*100)+'%';
+    const formBox=js=>'<div class="form">'+js.map(j=>'<span class="f '+j.res+'" title="'+esc((j.casa?'vs ':'@ ')+j.adv+' '+j.gf+'-'+j.ga)+'">'+({W:'V',D:'E',L:'D'})[j.res]+'</span>').join('')+'</div>';
+    const tab=js=>'<table>'+js.map(j=>'<tr><td>'+esc(new Date(j.data*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))+'</td><td>'+(j.casa?'🏠 ':'✈️ ')+esc(j.adv)+'</td><td class="n"><span class="f '+j.res+'" style="display:inline-grid;width:auto;padding:0 6px">'+esc(j.gf)+'-'+esc(j.ga)+'</span></td></tr>').join('')+'</table>';
+    const lado=(n,p,c,js)=>'<div><h3 style="margin:0 0 4px">'+esc(n)+'</h3><span class="tag '+c.cls+'">'+esc(c.tag)+'</span>'+(c.me?' <span class="note">'+esc(c.me.pos)+'º · '+esc(c.me.pts)+' pts · ~'+esc(c.rest)+' jogos restantes</span>':'')+
+      '<p class="note" style="margin:8px 0 0">Últimos '+p.n+': '+p.W+'V '+p.D+'E '+p.L+'D · gols '+p.gf.toFixed(2)+' pró / '+p.ga.toFixed(2)+' contra (ponderado)</p>'+formBox(js)+
+      '<p class="note">Sem sofrer gol: '+p.cs+' · Ambas marcam: '+p.btts+' · Over 2.5: '+p.o25+'</p>'+tab(js)+'</div>';
+    box.innerHTML=
+      '<div class="hero"><h2>'+esc(hn)+'</h2><div><div class="verdict">'+esc(r.v)+'</div><div style="margin-top:6px">Confiança '+esc(r.conf)+' · placar provável '+esc(r.placar)+'</div></div><h2>'+esc(an)+'</h2></div>'+
+      '<div class="sec"><div class="prob"><div class="W" style="width:'+pc(r.H)+'">'+pc(r.H)+'</div><div class="D" style="width:'+pc(r.D)+'">'+pc(r.D)+'</div><div class="L" style="width:'+pc(r.A)+'">'+pc(r.A)+'</div></div>'+
+      '<div class="note" style="display:flex;justify-content:space-between;margin-top:4px"><span>Vitória '+esc(hn)+'</span><span>Empate</span><span>Vitória '+esc(an)+'</span></div>'+
+      '<div class="kpis"><div class="kpi"><span>Importância do jogo</span><b>'+impTxt+'</b></div><div class="kpi"><span>Gols esperados</span><b>'+r.lh.toFixed(2)+' x '+r.la.toFixed(2)+'</b></div><div class="kpi"><span>Over 2.5</span><b>'+pc(r.O)+'</b></div><div class="kpi"><span>Ambas marcam</span><b>'+pc(r.B)+'</b></div><div class="kpi"><span>Odd justa 1 / X / 2</span><b>'+(1/r.H).toFixed(2)+' / '+(1/r.D).toFixed(2)+' / '+(1/r.A).toFixed(2)+'</b></div></div>'+
+      '<p class="note">'+esc(ev._h.pais+' · '+ev._h.liga)+(DEMO()?' · dados fictícios do modo demo':'')+'</p></div>'+
+      '<div class="sec two">'+lado(hn,ph,ch,jh)+lado(an,pa,ca,ja)+'</div>';
+  }catch(e){box.innerHTML='<div class="empty">Erro na análise: '+esc(e.message)+'</div>'}
+}
+
+// ---------- Demo ----------
+function rnd(seed){let s=0;for(const c of seed)s=(s*31+c.charCodeAt(0))>>>0;return()=>((s=(s*1103515245+12345)>>>0)/4294967296)}
+function demoEventos(){
+  const base=Math.floor(Date.now()/1000/86400)*86400+(+$('#dia').value)*86400;
+  const J=[['Brasil','Brasileirão Série A',[['Flamengo','Palmeiras'],['Botafogo','Fortaleza'],['Sport','Corinthians'],['Grêmio','São Paulo'],['Bahia','Vasco']]],
+    ['Brasil','Brasileirão Série B',[['Náutico','Santa Cruz'],['Coritiba','Goiás']]],
+    ['Inglaterra','Premier League',[['Arsenal','Liverpool'],['Man City','Chelsea']]],
+    ['Espanha','LaLiga',[['Real Madrid','Sevilla'],['Barcelona','Atlético Madrid']]],
+    ['Itália','Serie A',[['Inter','Juventus']]],['Europa','Champions League - Oitavas de final',[['Bayern','PSG']]]];
+  let id=0,out=[];J.forEach(([p,l,g])=>g.forEach(([h,a])=>out.push({EVENT_ID:'d'+(++id),START_TIME:base+(16+id%6)*3600,STAGE_TYPE:'SCHEDULED',HOME_NAME:h,AWAY_NAME:a,_h:{pais:p,liga:l}})));
+  return out;
+}
+function demoUltimos(t){const r=rnd(t),str=0.6+r()*0.9,ad=['Cruzeiro','Atlético-MG','Inter','Fluminense','Bragantino','Ceará','Vitória','Juventude','Cuiabá','Mirassol'];
+  return Array.from({length:20},(_,i)=>{const casa=i%2===0,gf=Math.floor(r()*(str*2.4)),ga=Math.floor(r()*((2-str)*2));return{data:Date.now()/1000-(i+1)*6*86400,adv:ad[Math.floor(r()*ad.length)],casa,gf,ga,res:gf>ga?'W':gf<ga?'L':'D'}})}
+function demoTabela(ev){const nomes=eventos.filter(e=>e._h.liga===ev._h.liga).flatMap(e=>[e.HOME_NAME,e.AWAY_NAME]);
+  const extra=['Cruzeiro','Atlético-MG','Inter','Fluminense','Bragantino','Ceará','Vitória','Juventude','Cuiabá','Mirassol'];
+  const all=[...new Set([...nomes,...extra])].slice(0,20);const r=rnd(ev._h.liga);
+  return all.map(n=>({nome:n,pts:Math.floor(20+r()*50),j:34})).sort((a,b)=>b.pts-a.pts).map((x,i)=>({...x,pos:i+1}))}
+
+// ---------- Eventos ----------
+$('#carregar').onclick=carregar;$('#dia').onchange=carregar;$('#busca').oninput=render;
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b));render()});
+$('#lista').onclick=e=>{const ev=e.target.closest('.ev');if(ev)analisar(ev.dataset.id)};
+$('#cfgBtn').onclick=()=>{$('#key').value=KEY;$('#prov').value=PROV;$('#cfg').showModal()};
+$('#cfgOk').onclick=()=>{KEY=$('#key').value.trim();PROV=$('#prov').value;store.set('fl_key',KEY);store.set('fl_prov',PROV);cache={};setModo();$('#cfg').close();carregar()};
+$('#cfgDemo').onclick=()=>{PROV='demo';store.set('fl_prov','demo');setModo();$('#cfg').close();carregar()};
+carregar();
+setInterval(()=>{if(document.visibilityState==='visible'&&!DEMO()&&+$('#dia').value<=0)carregar(true)},60000);
+}
+</script>
+</body>
+</html>
