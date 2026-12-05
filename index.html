@@ -224,7 +224,7 @@ function render(){
     return true;
   });
   const aviso=!DEMO()?'':'<div class="lg" style="background:var(--acc);color:#111">DEMONSTRAÇÃO: jogos e números fictícios. Clique em "Chave da API" para ver os jogos reais de hoje.</div>';
-  if(!ok.length){$('#lista').innerHTML=aviso+='<div class="empty">Nenhum jogo com esse filtro.</div>';return}
+  if(!ok.length){$('#lista').innerHTML=aviso+'<div class="empty">Nenhum jogo com esse filtro.</div>';return}
   let html='',last='';
   ok.forEach(e=>{
     const g=e._h.pais+': '+e._h.liga;
