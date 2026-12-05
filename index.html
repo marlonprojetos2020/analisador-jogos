@@ -282,7 +282,8 @@ function pressao(e){
   else idx=0.8*cum+0.2*poss;
   const rate=(s,r)=>{let v=xg(s)/min;if(r&&span>0)v=0.6*xg(r)/span+0.4*v;return 0.75*v+0.25*0.0145};
   const pg=r=>1-Math.exp(-10*r), pH=pg(rate(H,rec&&rec.h)), pA=pg(rate(A,rec&&rec.a));
-  const ativo=rec?Math.max(rec.ah,rec.aa)>=2:min>=12;
+  const intervalo=/^(HT|Half|Int)/i.test(String(e.LIVE).trim());
+  const ativo=!intervalo&&(rec?Math.max(rec.ah,rec.aa)>=2:min>=12);
   const lado=ativo&&idx>=0.62?'h':ativo&&idx<=0.38?'a':null;
   const forte=lado&&(lado==='h'?idx>=0.7&&pH>=0.22:idx<=0.3&&pA>=0.22);
   return {idxH:idx,idxA:1-idx,pH,pA,lado,forte,rec,span,base:!!base};
@@ -416,7 +417,7 @@ function liveHTML(ev){
   if(!P)return '<h3>Ao vivo</h3><p class="note">Esta fonte não envia estatísticas ao vivo. Use a ESPN para ver a pressão.</p>';
   const hn=nome(ev,'HOME'),an=nome(ev,'AWAY'),H=ev.ST.h,A=ev.ST.a;
   const quem=P.lado==='h'?hn:P.lado==='a'?an:null;
-  const tit=quem?(P.forte?esc(quem)+' pressionando — gol perto':esc(quem)+' pressionando'):'Jogo equilibrado no momento';
+  const tit=/^(HT|Half|Int)/i.test(String(ev.LIVE).trim())&&!quem?'Intervalo — pressão volta no 2º tempo':quem?(P.forte?esc(quem)+' pressionando — gol perto':esc(quem)+' pressionando'):'Jogo equilibrado no momento';
   const row=(l,h,a,suf)=>{h=h||0;a=a||0;const m=Math.max(h,a,1);return '<div class="cmp"><span class="v">'+esc(Math.round(h*10)/10)+(suf||'')+'</span><div class="bars"><span class="l">'+esc(l)+'</span><div class="h"><i style="width:'+(h/m*100)+'%"></i></div><div class="a"><i style="width:'+(a/m*100)+'%"></i></div></div><span class="v">'+esc(Math.round(a*10)/10)+(suf||'')+'</span></div>'};
   const r=P.rec;
   return '<h3><span class="dot" style="background:var(--hot)"></span>Pressão ao vivo</h3>'+
