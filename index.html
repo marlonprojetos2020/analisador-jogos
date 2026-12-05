@@ -27,11 +27,9 @@ button,input,select{font:inherit;font-size:15px;color:var(--ink)}
 .top::after{content:"";position:absolute;inset:auto -10% -40px -10%;height:90px;background:radial-gradient(60% 60% at 50% 100%,rgba(20,200,230,.25),transparent 70%)}
 .topin{max-width:1280px;margin:0 auto;padding:18px max(3vw,14px);display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;position:relative;z-index:1}
 .brand{display:flex;gap:12px;align-items:center}
-.brand svg{width:46px;height:46px;flex:none;filter:drop-shadow(0 4px 12px rgba(245,179,1,.35))}
-.brand h1{margin:0;font-size:32px;line-height:1;letter-spacing:.5px;font-weight:800}
+.avatar{width:clamp(64px,8vw,84px);height:auto;aspect-ratio:240/257;object-fit:cover;flex:none;border-radius:18px;border:2px solid #f5b301;box-shadow:0 0 0 4px rgba(245,179,1,.15),0 8px 24px rgba(20,200,230,.35)}
+.brand h1{margin:0;font-size:clamp(30px,4vw,40px);line-height:1;letter-spacing:.5px;font-weight:800}
 .brand p{margin:2px 0 0;font-size:13px;color:#a9d6ea}
-.deus{width:clamp(150px,22vw,230px);height:auto;flex:none;margin:-6px 0 -18px;filter:drop-shadow(0 8px 18px rgba(0,0,0,.35))}
-@media(max-width:700px){.deus{order:3;width:150px;margin:0 auto -18px}}
 .stat{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);font-size:13px;font-weight:600;color:#fff;white-space:nowrap}
 .pill.warn{background:var(--hot);border-color:var(--hot)}
@@ -41,30 +39,9 @@ button,input,select{font:inherit;font-size:15px;color:var(--ink)}
 </style>
 <header class="top"><div class="topin">
   <div class="brand">
-    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f5b301"/></linearGradient></defs>
-      <path fill="url(#tg)" d="M24 2l3.2 7h-2v12.5c3.6-.6 6.3-3.2 6.8-6.6H30l3-6.4 3 6.4h-1.9c-.6 5.3-4.8 9.4-10.1 10V44h-2V27c-5.3-.6-9.5-4.7-10.1-10H10l3-6.4 3 6.4h-2c.5 3.4 3.2 6 6.8 6.6V9h-2z"/>
-      <path d="M8 40c4 0 4-3 8-3s4 3 8 3 4-3 8-3 4 3 8 3" fill="none" stroke="#14c8e6" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <img class="avatar" src="poseidon.jpg" alt="Poseidon com coroa e tridente" width="240" height="257">
     <div><h1>Poseidon</h1><p>Leitura de jogos · forma, tabela, pressão ao vivo</p></div>
   </div>
-  <svg class="deus" viewBox="0 0 220 130" role="img" aria-label="Poseidon com tridente">
-    <defs><linearGradient id="pg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e59e00"/></linearGradient>
-      <linearGradient id="pg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f4fb"/><stop offset="1" stop-color="#9cc7dd"/></linearGradient>
-      <linearGradient id="pg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fb7d6"/><stop offset="1" stop-color="#0b4f74"/></linearGradient></defs>
-    <path d="M0 112c18 0 18-10 36-10s18 10 36 10 18-10 36-10 18 10 36 10 18-10 36-10 18 10 40 10v18H0z" fill="url(#pg3)" opacity=".9"/>
-    <g transform="translate(150 6)"><rect x="-2.5" y="22" width="5" height="100" rx="2" fill="url(#pg1)"/>
-      <path d="M0 0l6 14h-3.5v14c6-1 10-5 11-11h-3.5l5.5-12 5.5 12H17c-1 9-8 15-17 16-9-1-16-7-17-16h-4l5.5-12 5.5 12h-3.5c1 6 5 10 11 11V14H-6z" fill="url(#pg1)"/></g>
-    <path d="M66 128c0-24 14-40 40-40s40 16 40 40z" fill="url(#pg3)"/>
-    <path d="M78 96c8 8 20 10 28 10s20-2 28-10" fill="none" stroke="#7fd6ea" stroke-width="3"/>
-    <path d="M142 100l10-8 4 6-12 8z" fill="#f2c9a0"/>
-    <ellipse cx="106" cy="52" rx="22" ry="26" fill="#f2c9a0"/>
-    <path d="M82 46c-4 14 0 34 8 44 6 8 12 14 16 22 4-8 10-14 16-22 8-10 12-30 8-44-4 10-12 16-24 16s-20-6-24-16z" fill="url(#pg2)"/>
-    <path d="M90 74c6 4 10 5 16 5s10-1 16-5M94 84c4 3 8 4 12 4s8-1 12-4M98 94c3 2 5 3 8 3s5-1 8-3" fill="none" stroke="#8fb8cc" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M94 66c4-3 8-3 12 0 4-3 8-3 12 0" fill="none" stroke="#c9e2ee" stroke-width="3" stroke-linecap="round"/>
-    <path d="M84 40c0-16 10-24 22-24s22 8 22 24c-3-6-6-9-9-10-3 4-8 6-13 6s-10-2-13-6c-3 1-6 4-9 10z" fill="url(#pg2)"/>
-    <path d="M86 26l-4-16 10 9 6-15 8 13 8-13 6 15 10-9-4 16c-6-4-12-6-20-6s-14 2-20 6z" fill="url(#pg1)"/>
-    <circle cx="98" cy="50" r="2.6" fill="#0b2a3c"/><circle cx="114" cy="50" r="2.6" fill="#0b2a3c"/>
-    <path d="M92 44l10-2M120 44l-10-2" stroke="#9cc7dd" stroke-width="2.4" stroke-linecap="round"/>
-  </svg>
   <div class="stat">
     <span class="pill" id="modo"><span class="dot"></span>ESPN</span>
     <span class="pill" id="nlive">0 ao vivo</span>
@@ -132,7 +109,7 @@ select.inp{flex:none;min-width:0}
     <div class="panel list" id="lista"><div class="empty"><span class="spin"></span> Carregando…</div></div>
     <div class="panel" id="analise"><div class="empty">Escolha um jogo para ver a análise. Jogos ao vivo mostram a pressão em tempo real.</div></div>
   </div>
-  <p style="font-size:12px;color:var(--mut);margin-top:14px">Pressão calculada com finalizações, chutes no alvo, escanteios e posse, dando mais peso aos últimos 10 minutos. Palpite pré-jogo por modelo de Poisson. São estimativas, não garantia de resultado.</p>
+  <p style="font-size:12px;color:var(--mut);margin-top:14px">Pressão calculada com finalizações, chutes no alvo, escanteios e posse, dando mais peso aos últimos 10 minutos. Palpite pré-jogo por modelo de Poisson. São estimativas, não garantia de resultado. Imagem do Poseidon: @ContandoUmaHistoria.</p>
 </main>
 
 <style>
