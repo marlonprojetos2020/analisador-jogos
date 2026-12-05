@@ -497,7 +497,7 @@ function contexto(rows,id,name,stageTxt){
   if(me.pos>=zr||me.pts-linha<=4&&me.pos>n/2){
     const folga=me.pts-linha;
     return {tag:'Luta contra o rebaixamento'+fim,mot:rest<=6?1:0.9,cls:'hot',me,rest,
-      txt:base+(me.pos>=zr?'Está dentro da zona de rebaixamento (a partir do '+zr+'º), '+pt(Math.abs(linha-me.pts))+' atrás do primeiro time fora dela. Precisa pontuar para escapar.':'Tem só '+pt(folga)+' de folga sobre a zona de rebaixamento. Uma derrota pode colocá-lo lá dentro.')};
+      txt:base+(me.pos>=zr?'Está dentro da zona de rebaixamento (a partir do '+zr+'º), '+pt(Math.abs(linha-me.pts))+' atrás do primeiro time fora dela. Precisa pontuar para escapar.':(folga<=0?'Está empatado em pontos com a zona de rebaixamento: uma derrota pode colocá-lo lá dentro.':'Tem só '+pt(folga)+' de folga sobre a zona de rebaixamento. Uma derrota pode colocá-lo lá dentro.'))};
   }
   if(me.pos<=3&&lider.pts-me.pts<=Math.max(3,maxPts*0.4))
     return {tag:(me.pos===1?'Líder · briga pelo título':'Briga pelo título')+fim,mot:rest<=6?0.95:0.85,cls:'hot',me,rest,
