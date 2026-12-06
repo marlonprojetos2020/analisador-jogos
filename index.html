@@ -62,6 +62,8 @@ button,input,select{font:inherit;font-size:15px;color:var(--ink)}
 .tg.on{border-color:transparent}
 #fLive.on{background:#0e7a5a;color:#fff}#fLive.on .k{background:#34e3a0}
 #fPress.on{background:var(--hot);color:#fff}#fPress.on .k{background:#fff}
+#fFav.on{background:#0a84c6;color:#fff}#fFav.on .k{background:#fff}#fInv.on{background:#7c3aed;color:#fff}#fInv.on .k{background:#fff}#fZeb.on{background:var(--gold);color:#111}#fZeb.on .k{background:#111}
+.bdg{font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;flex:none;color:#fff;white-space:nowrap}.bdg.fav{background:#0a84c6}.bdg.inv{background:#7c3aed}.bdg.zeb{background:var(--gold);color:#111}
 .tg b{font-family:Outfit;background:rgba(127,127,127,.18);border-radius:99px;padding:0 8px;font-size:13px}
 .inp{flex:1;min-width:170px;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;box-shadow:var(--sh)}
 select.inp{flex:none;min-width:0}
@@ -80,6 +82,9 @@ select.inp{flex:none;min-width:0}
     </div>
     <button class="tg" id="fLive" aria-pressed="false"><span class="k"></span>Ao vivo <b id="cLive">0</b></button>
     <button class="tg" id="fPress" aria-pressed="false"><span class="k"></span>Pressionando <b id="cPress">0</b></button>
+    <button class="tg" id="fFav" aria-pressed="false"><span class="k"></span>Super favoritos <b id="cFav">–</b></button>
+    <button class="tg" id="fInv" aria-pressed="false"><span class="k"></span>Invictos 10+ <b id="cInv">–</b></button>
+    <button class="tg" id="fZeb" aria-pressed="false"><span class="k"></span>Zebras fora <b id="cZeb">–</b></button>
     <input id="busca" class="inp" placeholder="Buscar time ou liga">
     <button class="go" id="carregar">Atualizar</button><span id="upd"></span>
   </div>
@@ -96,7 +101,7 @@ select.inp{flex:none;min-width:0}
 .ev .t{font-size:12px;color:var(--mut);font-weight:600}
 .ev .t.lv{color:var(--hot)}
 .tm{display:flex;align-items:center;gap:6px;line-height:1.35}
-.tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm{flex-wrap:wrap}.tm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fire{font-size:10px;font-weight:800;color:#fff;background:var(--hot);border-radius:6px;padding:1px 6px;flex:none;animation:blink 1.2s infinite}
 @keyframes blink{50%{opacity:.55}}
 .sc{font-family:Outfit;font-weight:700;font-size:18px;text-align:right;line-height:1.3}
@@ -218,7 +223,7 @@ const pc=x=>Math.round(x*100)+'%';
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const sstore={get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
-let selId=null, KEY=store.get('fl_key')||'', PROV=store.get('fl_prov')||'espn', filtro=store.get('pos_reg')||'top', soLive=false, soPress=false, eventos=[], cache={};
+let selId=null, KEY=store.get('fl_key')||'', PROV=store.get('fl_prov')||'espn', filtro=store.get('pos_reg')||'top', soLive=false, soPress=false, soFav=false, soInv=false, soZeb=false, eventos=[], cache={};
 let GOLFLASH={},PREV={};try{PREV=JSON.parse(sstore.get('pos_prev')||'{}');GOLFLASH=JSON.parse(sstore.get('pos_gol')||'{}')}catch(e){}
 let HIST={};try{HIST=JSON.parse(sstore.get('pos_hist')||'{}')}catch(e){HIST={}}
 const TOP=['mexico','turquia','america do sul','inglaterra','england','espanha','spain','italia','italy','alemanha','germany','franca','france','portugal','argentina','holanda','netherlands','europa','europe','mundo','world','eua','usa','arabia saudita','saudi arabia','brasil','brazil'];
@@ -353,26 +358,64 @@ async function carregar(silent){
     sstore.set('pos_prev',JSON.stringify(PREV));sstore.set('pos_gol',JSON.stringify(GOLFLASH));
     eventos.forEach(e=>e.P=pressao(e));
     eventos.sort((a,b)=>(a._h.pais+a._h.liga).localeCompare(b._h.pais+b._h.liga)||a.START_TIME-b.START_TIME);
+    if(soFav||soInv||soZeb)setTimeout(varrer,0);
     render();
     $('#upd').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
     if(selId){const ev=eventos.find(e=>String(e.EVENT_ID)===String(selId));if(ev&&$('#live')){$('#live').innerHTML=liveHTML(ev);$('#live').hidden=!(ev.LIVE||GOLFLASH[ev.EVENT_ID])}if(ev&&$('#placar'))$('#placar').innerHTML=placarHTML(ev);if(silent===true)reavaliarEscalacao()}
   }catch(e){if(silent!==true)$('#lista').innerHTML='<div class="empty">Erro: '+esc(e.message)+'</div>'}
 }
+// ---------- VARREDURA: super favoritos, invictos e zebras ----------
+const SCAN={};let varrendo=false;
+async function ultimosLeve(teamId,teamName,ev){
+  if(DEMO())return demoUltimos(teamName);
+  if(!ESPN())return ultimos(teamId,teamName,ev);
+  const y=ev._h.season||new Date().getFullYear(),base='https://site.api.espn.com/apis/site/v2/sports/soccer/';
+  const ls=[...new Set([ev._h.slug,...(LIGA_PAIS[ev._h.pais]||[])])],reqs=[...ls.map(s=>[s,y]),[ev._h.slug,y-1]];
+  const rs=await Promise.allSettled(reqs.map(([s,yy])=>espnGet(base+s+'/teams/'+teamId+'/schedule?season='+yy).then(j=>(j.events||[]).map(e=>espnMap(e,LIGAS.find(l=>l[0]===s)||[s,'',s])))));
+  const now=Date.now()/1000,vistos=new Set();
+  return rs.filter(r=>r.status==='fulfilled').flatMap(r=>r.value).filter(e=>e.FT&&!vistos.has(e.EVENT_ID)&&vistos.add(e.EVENT_ID)&&gols(e,'HOME')!==null&&e.START_TIME<now)
+    .sort((a,b)=>b.START_TIME-a.START_TIME).slice(0,20).map(e=>{const casa=String(pid(e,'HOME'))===String(teamId),gf=casa?gols(e,'HOME'):gols(e,'AWAY'),ga=casa?gols(e,'AWAY'):gols(e,'HOME');
+      return {data:e.START_TIME,adv:casa?nome(e,'AWAY'):nome(e,'HOME'),advId:casa?pid(e,'AWAY'):pid(e,'HOME'),casa,gf,ga,res:gf>ga?'W':gf<ga?'L':'D'}});
+}
+function classificar(e,jh,ja){
+  const inv=js=>{let i=0;while(i<js.length&&js[i].res!=='L')i++;return i};
+  const fora=ja.filter(j=>!j.casa).slice(0,10),zeb=fora.filter(j=>j.res==='L').length;
+  let fav=null;
+  if(e.ODDS&&Math.min(e.ODDS[0],e.ODDS[2])<=1.4){const l=e.ODDS[0]<=e.ODDS[2]?'h':'a';fav={lado:l,p:1/(l==='h'?e.ODDS[0]:e.ODDS[2]),fonte:'odd'}}
+  else if(jh.length>=8&&ja.length>=8){const neu={mot:0.5},r=prever(perfil(jh,null),perfil(ja,null),neu,neu,null);
+    if(Math.max(r.m.H,r.m.A)>=0.65)fav={lado:r.m.H>=r.m.A?'h':'a',p:Math.max(r.m.H,r.m.A),fonte:'modelo'}}
+  return {fav,inv:{h:inv(jh),a:inv(ja)},zeb:fora.length>=6&&zeb>=6?zeb:0,nFora:fora.length};
+}
+async function varrer(){
+  if(varrendo)return;varrendo=true;
+  const lista=eventos.filter(regiao).filter(e=>!SCAN[e.EVENT_ID]);let feito=0;const tot=lista.length,fila=lista.slice();
+  const trab=async()=>{while(fila.length){const e=fila.shift();
+    try{const [jh,ja]=await Promise.all([ultimosLeve(pid(e,'HOME'),nome(e,'HOME'),e),ultimosLeve(pid(e,'AWAY'),nome(e,'AWAY'),e)]);SCAN[e.EVENT_ID]=classificar(e,jh,ja)}catch(err){SCAN[e.EVENT_ID]={fav:null,inv:{h:0,a:0},zeb:0}}
+    feito++;$('#upd').textContent='Varrendo históricos: '+feito+'/'+tot+' jogos';if(feito%4===0||feito===tot)render()}};
+  await Promise.all([trab(),trab(),trab(),trab()]);
+  varrendo=false;$('#upd').textContent='Varredura concluída: '+tot+' jogos';render();
+}
+const passa=e=>{const s=SCAN[e.EVENT_ID];if(!soFav&&!soInv&&!soZeb)return true;if(!s)return false;
+  return (!soFav||s.fav)&&(!soInv||Math.max(s.inv.h,s.inv.a)>=10)&&(!soZeb||s.zeb>0)};
 function regiao(e){const p=norm(e._h.pais);if(filtro==='br')return p.includes('brasil')||p.includes('brazil');if(filtro==='top')return TOP.some(t=>p.includes(t));return true}
 function render(){
   const q=norm($('#busca').value),reg=eventos.filter(regiao);
   const nl=reg.filter(e=>e.LIVE).length,np=reg.filter(e=>e.P&&e.P.lado).length;
   $('#cLive').textContent=nl;$('#cPress').textContent=np;$('#nlive').textContent=nl+' ao vivo';$('#npress').textContent=np+' pressionando';$('#npress').classList.toggle('warn',np>0);
-  let ok=reg.filter(e=>(!soLive||e.LIVE)&&(!soPress||(e.P&&e.P.lado))&&(!q||norm(nome(e,'HOME')+' '+nome(e,'AWAY')+' '+e._h.liga+' '+e._h.pais).includes(q)));
+  const sc=reg.map(e=>SCAN[e.EVENT_ID]).filter(Boolean),anyScan=sc.length>0;
+  $('#cFav').textContent=anyScan?sc.filter(s=>s.fav).length:'–';$('#cInv').textContent=anyScan?sc.filter(s=>Math.max(s.inv.h,s.inv.a)>=10).length:'–';$('#cZeb').textContent=anyScan?sc.filter(s=>s.zeb>0).length:'–';
+  let ok=reg.filter(e=>(!soLive||e.LIVE)&&(!soPress||(e.P&&e.P.lado))&&passa(e)&&(!q||norm(nome(e,'HOME')+' '+nome(e,'AWAY')+' '+e._h.liga+' '+e._h.pais).includes(q)));
   if(soPress)ok=ok.slice().sort((a,b)=>Math.abs(b.P.idxH-.5)-Math.abs(a.P.idxH-.5));
   const aviso=DEMO()?'<div class="lg" style="background:var(--gold);color:#111">DEMONSTRAÇÃO: jogos e números fictícios.</div>':'';
-  if(!ok.length){$('#lista').innerHTML=aviso+'<div class="empty">'+(soPress?'Nenhum time pressionando agora. A lista se atualiza a cada 30 s.':soLive?'Nenhum jogo ao vivo neste filtro agora.':'Nenhum jogo com esse filtro.')+'</div>';return}
+  if(!ok.length){$('#lista').innerHTML=aviso+'<div class="empty">'+((soFav||soInv||soZeb)&&varrendo?'Varrendo os históricos… os jogos aparecem conforme a análise termina.':(soFav||soInv||soZeb)?'Nenhum jogo atende a esse filtro hoje.':soPress?'Nenhum time pressionando agora. A lista se atualiza a cada 30 s.':soLive?'Nenhum jogo ao vivo neste filtro agora.':'Nenhum jogo com esse filtro.')+'</div>';return}
   let html='',last='';
   ok.forEach(e=>{
     const g=e._h.pais+' · '+e._h.liga;if(!soPress&&g!==last){html+='<div class="lg">'+esc(g)+'</div>';last=g}
     const hh=new Date((e.START_TIME||0)*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
     const sh=gols(e,'HOME'),sa=gols(e,'AWAY'),P=e.P;
-    const fh=P&&P.lado==='h'?'<span class="fire">'+(P.forte?'GOL PERTO':'PRESSÃO')+'</span>':'',fa=P&&P.lado==='a'?'<span class="fire">'+(P.forte?'GOL PERTO':'PRESSÃO')+'</span>':'';
+    const S=SCAN[e.EVENT_ID],bd=l=>{if(!S)return '';let b='';if(S.fav&&S.fav.lado===l)b+='<span class="bdg fav" title="'+(S.fav.fonte==='odd'?'pela odd':'pelo modelo')+'">SUPER FAV '+pc(S.fav.p)+'</span>';
+      const iv=l==='h'?S.inv.h:S.inv.a;if(iv>=10)b+='<span class="bdg inv">INVICTO '+iv+'</span>';if(l==='a'&&S.zeb)b+='<span class="bdg zeb">ZEBRA: '+S.zeb+'D em '+S.nFora+' fora</span>';return b};
+    const fh=(P&&P.lado==='h'?'<span class="fire">'+(P.forte?'GOL PERTO':'PRESSÃO')+'</span>':'')+bd('h'),fa=(P&&P.lado==='a'?'<span class="fire">'+(P.forte?'GOL PERTO':'PRESSÃO')+'</span>':'')+bd('a');
     html+='<div class="ev'+(String(e.EVENT_ID)===String(selId)?' sel':'')+'" data-id="'+esc(e.EVENT_ID)+'" role="button" tabindex="0">'+
       '<div class="t'+(e.LIVE?' lv':'')+'">'+esc(e.LIVE||hh)+alertaHTML(e,false)+'</div>'+
       '<div><div class="tm"><span>'+esc(nome(e,'HOME'))+'</span>'+fh+'</div><div class="tm"><span>'+esc(nome(e,'AWAY'))+'</span>'+fa+'</div>'+(soPress?'<div class="note">'+esc(e._h.liga)+'</div>':'')+'</div>'+
@@ -851,8 +894,10 @@ function demoTabela(ev){const all=[...new Set([...eventos.filter(e=>e._h.liga===
 
 // ---------- EVENTOS ----------
 $('#carregar').onclick=()=>carregar();$('#dia').onchange=()=>carregar();$('#busca').oninput=render;
-document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;store.set('pos_reg',filtro);document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));render()});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{filtro=b.dataset.f;store.set('pos_reg',filtro);document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));if(soFav||soInv||soZeb)varrer();render()});
 $('#fLive').onclick=()=>{soLive=!soLive;$('#fLive').classList.toggle('on',soLive);$('#fLive').setAttribute('aria-pressed',soLive);render()};
+const tgl=(id,get,set)=>{$(id).onclick=()=>{set(!get());$(id).classList.toggle('on',get());$(id).setAttribute('aria-pressed',get());if(get())varrer();render()}};
+tgl('#fFav',()=>soFav,v=>soFav=v);tgl('#fInv',()=>soInv,v=>soInv=v);tgl('#fZeb',()=>soZeb,v=>soZeb=v);
 $('#fPress').onclick=()=>{soPress=!soPress;$('#fPress').classList.toggle('on',soPress);$('#fPress').setAttribute('aria-pressed',soPress);render()};
 $('#lista').onclick=e=>{const ev=e.target.closest('.ev');if(ev)analisar(ev.dataset.id)};
 $('#lista').onkeydown=e=>{if(e.key==='Enter'){const ev=e.target.closest('.ev');if(ev)analisar(ev.dataset.id)}};
