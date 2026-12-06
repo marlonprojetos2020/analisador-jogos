@@ -193,6 +193,12 @@ table.odds input{width:70px;min-height:40px;border-radius:10px;border:1px solid 
 .bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.bgrid label{font-size:12px;color:var(--mut);display:grid;gap:4px}
 .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.three h4,.sec h4{margin:0 0 6px;font-family:Outfit;font-size:15px}.three ul{margin:0;padding-left:18px;font-size:13px}
 table.ficha td:first-child{font-weight:600;white-space:nowrap;width:34%}
+.esc-chip{margin-top:6px;min-height:22px}
+.ec{display:inline-block;font-size:12px;font-weight:800;border-radius:99px;padding:2px 10px;color:#fff;background:#475569}
+.ec.tit{background:#16a34a}.ec.mis{background:#ea580c}.ec.res{background:#dc2626}.ec.pend{background:#475569}
+.escbox{border:2px solid var(--line);border-radius:14px;padding:12px 14px}.escbox.tit{border-color:#16a34a}.escbox.mis{border-color:#ea580c}.escbox.res{border-color:#dc2626}
+.escbox .eh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+ul.est{margin:4px 0 6px;padding-left:18px;font-size:13px}ul.est li.des{color:#dc2626;font-weight:600}ul.est li.ok{color:#16a34a}
 tr.forte td{background:light-dark(#fff4e5,#2a1c08)}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);max-width:480px;width:92vw;box-shadow:var(--sh)}
 dialog::backdrop{background:rgba(2,10,18,.6)}
@@ -650,12 +656,55 @@ async function chances(js,teamId){
   const alvo=js.filter(j=>j.id&&j.slug).slice(0,10);if(!alvo.length)return null;
   const rs=await Promise.allSettled(alvo.map(j=>espnGet('https://site.api.espn.com/apis/site/v2/sports/soccer/'+j.slug+'/summary?event='+j.id).then(s=>{
     const ts=(s.boxscore&&s.boxscore.teams)||[];const eu=ts.find(t=>String(t.team&&t.team.id)===String(teamId)),ele=ts.find(t=>t!==eu);
-    if(!eu||!ele)return null;const a=stMap(eu),b=stMap(ele);if(a.totalShots===undefined)return null;return {j,a,b}})));
-  const ok=rs.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);if(!ok.length)return null;
+    const ro=(s.rosters||[]).find(x=>String(x.team&&x.team.id)===String(teamId)),ros=ro&&ro.roster&&ro.roster.length?ro.roster.map(pl=>({id:String(pl.athlete&&pl.athlete.id||''),nome:pl.athlete&&(pl.athlete.displayName||pl.athlete.shortName)||'',starter:!!pl.starter,G:stJog(pl,['totalGoals','goals']),A:stJog(pl,['goalAssists','assists'])})).filter(x=>x.id):null;
+    if(!eu||!ele)return {j,ros};const a=stMap(eu),b=stMap(ele);if(a.totalShots===undefined)return {j,ros};return {j,a,b,ros}})));
+  const val=rs.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value),el=elenco(val.filter(x=>x.ros).map(x=>x.ros));
+  const ok=val.filter(x=>x.a&&x.b);if(!ok.length)return el?{n:0,el}:null;
   const S=f=>ok.reduce((s,x)=>s+f(x),0),n=ok.length;
   const xgF=S(x=>xg(x.a)),xgA=S(x=>xg(x.b)),gF=S(x=>x.j.gf),gA=S(x=>x.j.ga);
   return {n,xgF,xgA,gF,gA,sh:S(x=>x.a.totalShots||0)/n,sot:S(x=>x.a.shotsOnTarget||0)/n,shA:S(x=>x.b.totalShots||0)/n,sotA:S(x=>x.b.shotsOnTarget||0)/n,
-    pos:S(x=>x.a.possessionPct||0)/n,esc:S(x=>x.a.wonCorners||0)/n,cart:S(x=>(x.a.yellowCards||0)+(x.a.redCards||0))/n};
+    pos:S(x=>x.a.possessionPct||0)/n,esc:S(x=>x.a.wonCorners||0)/n,cart:S(x=>(x.a.yellowCards||0)+(x.a.redCards||0))/n,el};
+}
+const stJog=(pl,ns)=>{const s=(pl.stats||[]).find(x=>ns.includes(x.name));const v=s?parseFloat(s.value??s.displayValue):0;return isNaN(v)?0:v};
+// time base (titulares habituais) e estrelas a partir das escalações dos últimos jogos
+function elenco(listas){
+  if(!listas.length)return null;const pl={};
+  listas.forEach(l=>l.forEach(x=>{const p=pl[x.id]||(pl[x.id]={id:x.id,nome:x.nome,starts:0,rel:0,G:0,A:0});p.rel++;if(x.starter)p.starts++;p.G+=x.G;p.A+=x.A}));
+  const arr=Object.values(pl),n=listas.length;
+  const base=arr.filter(p=>p.starts>=Math.max(2,n*0.5)).sort((a,b)=>b.starts-a.starts).slice(0,11);
+  const temStat=arr.some(p=>p.G||p.A);
+  const estrelas=temStat?arr.filter(p=>p.G+p.A>=2).sort((a,b)=>(b.G+b.A*0.7)-(a.G+a.A*0.7)).slice(0,3):base.slice(0,0);
+  return {n,base,estrelas,temStat};
+}
+// classifica a escalação do dia contra o time base
+function tipoEscalacao(lado,el){
+  if(!lado)return {cls:'pend',tag:'Não verificado',txt:'A fonte não informou a escalação.'};
+  if(!lado.conf)return {cls:'pend',tag:'Aguardando escalação',txt:'Escalação ainda não divulgada (costuma sair cerca de 1 hora antes).'};
+  if(!el||el.base.length<8)return {cls:'pend',tag:'Escalação confirmada',txt:'Sem histórico suficiente de escalações para comparar com o time base.'};
+  const ids=new Set(lado.ids),ok=el.base.filter(p=>ids.has(p.id)),fora=el.base.filter(p=>!ids.has(p.id)),k=ok.length,t=el.base.length;
+  const r=k>=t-2?['tit','Titular absoluto']:k>=t-5?['mis','Time misto']:['res','Time reserva'];
+  return {cls:r[0],tag:r[1],k,t,fora,txt:k+' de '+t+' titulares habituais em campo'+(fora.length?'. Fora do time base: '+fora.map(p=>p.nome).join(', '):'')+'.'};
+}
+function comentarioEstrelas(n,lado,el){
+  if(!el)return [];if(!el.temStat)return ['Gols e assistências por jogador não informados pela fonte para o '+n+'.'];
+  return el.estrelas.map(p=>{const st=p.G+' gol'+(p.G===1?'':'s')+(p.A?' e '+p.A+' assist.':'')+' nos últimos '+el.n;
+    if(!lado||!lado.conf)return p.nome+' ('+st+'): aguardando a escalação.';
+    if(lado.ids.includes(p.id))return p.nome+' ('+st+') começa jogando.';
+    if(lado.rel.includes(p.id))return p.nome+' ('+st+') começa no banco: desfalque importante no início.';
+    return p.nome+' ('+st+') está fora da relação: desfalque (motivo não informado pela fonte).';});
+}
+// confronto direto: série da temporada + calendários de temporadas anteriores
+async function confrontos(ev,hid,aid,res){
+  const out={};const add=(id,data,hId,hs,as)=>{if(id&&hs!==null&&as!==null&&!isNaN(hs)&&!isNaN(as))out[id]={data,casaH:String(hId)===String(hid),gH:String(hId)===String(hid)?+hs:+as,gA:String(hId)===String(hid)?+as:+hs}};
+  if(res&&res.serie)res.serie.forEach(x=>add(x.id,x.data,x.hId,x.hs,x.as));
+  if(ESPN()){const y=ev._h.season||new Date().getFullYear(),base='https://site.api.espn.com/apis/site/v2/sports/soccer/',doms=[...new Set([ev._h.slug,...(LIGA_PAIS[ev._h.pais]||[])])],cups=(COPAS[ev._h.pais]||[]).filter(s=>!doms.includes(s));
+    const reqs=[...doms.flatMap(s=>[0,1,2,3,4].map(k=>[s,y-k])),...cups.flatMap(s=>[0,1,2].map(k=>[s,y-k]))];
+    const rs=await Promise.allSettled(reqs.map(([s,yy])=>espnGet(base+s+'/teams/'+hid+'/schedule?season='+yy).then(j=>(j.events||[]).map(e=>espnMap(e,LIGAS.find(l=>l[0]===s)||[s,'',s])))));
+    rs.filter(r=>r.status==='fulfilled').flatMap(r=>r.value).filter(e=>e.FT&&(String(pid(e,'HOME'))===String(aid)||String(pid(e,'AWAY'))===String(aid))&&e.START_TIME<ev.START_TIME)
+      .forEach(e=>add(e.EVENT_ID,e.START_TIME,pid(e,'HOME'),gols(e,'HOME'),gols(e,'AWAY')));}
+  const js=Object.values(out).sort((a,b)=>b.data-a.data).slice(0,10);if(!js.length)return {n:0,js};
+  let hW=0,D=0,aW=0,gH=0,gA=0,sc=0,sw=0;js.forEach((j,i)=>{const w=Math.pow(0.85,i);sw+=w;gH+=j.gH;gA+=j.gA;if(j.gH>j.gA){hW++;sc+=w}else if(j.gH<j.gA){aW++;sc-=w}else D++});
+  return {n:js.length,js,hW,D,aW,gH,gA,fav:sc>0.15*sw?'h':sc<-0.15*sw?'a':null};
 }
 // ---- escalação, lesões e odds do próprio jogo (seções 3 e 6) ----
 async function resumoJogo(ev){
@@ -663,7 +712,7 @@ async function resumoJogo(ev){
   const url='https://site.api.espn.com/apis/site/v2/sports/soccer/'+ev._h.slug+'/summary?event='+ev.EVENT_ID;delete cache[url];
   const s=await espnGet(url).catch(()=>null);if(!s)return null;
   const lado=id=>{const r=(s.rosters||[]).find(x=>String(x.team&&x.team.id)===String(id));const tit=r?(r.roster||[]).filter(p=>p.starter):[];
-    return {conf:tit.length>=11,nomes:tit.map(p=>(p.position&&p.position.abbreviation?p.position.abbreviation+' ':'')+(p.athlete&&(p.athlete.shortName||p.athlete.displayName)||''))}};
+    const rl=r?(r.roster||[]):[];return {conf:tit.length>=11,ids:tit.map(p=>String(p.athlete&&p.athlete.id||'')),rel:rl.map(p=>String(p.athlete&&p.athlete.id||'')),nomes:tit.map(p=>(p.position&&p.position.abbreviation?p.position.abbreviation+' ':'')+(p.athlete&&(p.athlete.shortName||p.athlete.displayName)||''))}};
   const les=[];const walk=(o,team)=>{if(Array.isArray(o))return o.forEach(x=>walk(x,team));if(!o||typeof o!=='object')return;
     const t=o.team&&o.team.id?o.team.id:team;
     if(Array.isArray(o.injuries))o.injuries.forEach(i=>{if(i&&i.athlete)les.push({team:String(t),nome:i.athlete.displayName||'',st:i.status||i.type&&i.type.description||''})});
@@ -672,7 +721,9 @@ async function resumoJogo(ev){
   let odds=null;const pk=(s.pickcenter||[]).find(x=>x&&(x.homeTeamOdds||x.moneyline));
   if(pk){const a=[pk.homeTeamOdds?.moneyLine??pk.moneyline?.home?.close?.odds,pk.drawOdds?.moneyLine??pk.moneyline?.draw?.close?.odds,pk.awayTeamOdds?.moneyLine??pk.moneyline?.away?.close?.odds].map(ml);
     if(a.every(x=>x>1))odds={o:a,casa:pk.provider&&pk.provider.name||'ESPN'}}
-  return {h:lado(pid(ev,'HOME')),a:lado(pid(ev,'AWAY')),les:s.injuries?les:null,odds,t:agoraTxt()};
+  const serie=(s.seasonseries||[]).flatMap(x=>x.events||[]).filter(e=>e.date&&Date.parse(e.date)<Date.now()).map(e=>{const c=e.competitors||[],hc=c.find(x=>x.homeAway==='home')||c[0]||{},ac=c.find(x=>x.homeAway==='away')||c[1]||{};
+    const sv=x=>{const v=x&&x.score;return v===undefined||v===null||v===''?null:parseFloat(typeof v==='object'?(v.value??v.displayValue):v)};return {id:e.id,data:Date.parse(e.date)/1000,hId:hc.team&&hc.team.id,hs:sv(hc),as:sv(ac)}});
+  return {h:lado(pid(ev,'HOME')),a:lado(pid(ev,'AWAY')),les:s.injuries?les:null,odds,serie,t:agoraTxt()};
 }
 // ---- mercados, odds e EV (seções 6 e 8) ----
 const MERC=[['1','Vitória mandante',r=>r.m.H],['X','Empate',r=>r.m.D],['2','Vitória visitante',r=>r.m.A],['1X','Dupla chance 1X',r=>r.m.H+r.m.D],['X2','Dupla chance X2',r=>r.m.D+r.m.A],['12','Dupla chance 12',r=>r.m.H+r.m.A],
@@ -717,7 +768,7 @@ async function analisar(id){
   const ev=eventos.find(e=>String(e.EVENT_ID)===String(id));if(!ev)return;selId=id;
   document.querySelectorAll('.ev').forEach(x=>x.classList.toggle('sel',x.dataset.id===String(id)));
   const box=$('#analise'),hn=nome(ev,'HOME'),an=nome(ev,'AWAY');
-  box.innerHTML='<div class="hero"><h2>'+esc(hn)+'</h2><div id="placar">'+placarHTML(ev)+'</div><h2>'+esc(an)+'</h2></div>'+
+  box.innerHTML='<div class="hero"><div><h2>'+esc(hn)+'</h2><div class="esc-chip" id="escH"></div></div><div id="placar">'+placarHTML(ev)+'</div><div><h2>'+esc(an)+'</h2><div class="esc-chip" id="escA"></div></div></div>'+
     '<div class="sec" id="live"'+(ev.LIVE||GOLFLASH[ev.EVENT_ID]?'':' hidden')+'>'+liveHTML(ev)+'</div><div id="pre"><div class="empty"><span class="spin"></span> Analisando os últimos 20 jogos de cada time…</div></div>';
   if(innerWidth<=920)box.scrollIntoView({behavior:'smooth',block:'start'});
   try{
@@ -727,16 +778,16 @@ async function analisar(id){
     const [jh,ja,rows,res]=await Promise.all([ultimos(hid,hn,ev),ultimos(aid,an,ev),tabela(ev,det),resumoJogo(ev)]);
     if(String(selId)!==String(id))return;
     const stg=[ev.ROUND,de.ROUND,ev._h.liga].filter(Boolean).join(' ');
-    ANL={ev,hn,an,hid,aid,jh,ja,rows,res,t:agoraTxt(),ph:perfil(jh,rows),pa:perfil(ja,rows),ch:contexto(rows,hid,hn,stg),ca:contexto(rows,aid,an,stg),cH:null,cA:null,carregandoCh:ESPN()};
+    ANL={ev,hn,an,hid,aid,jh,ja,rows,res,t:agoraTxt(),ph:perfil(jh,rows),pa:perfil(ja,rows),ch:contexto(rows,hid,hn,stg),ca:contexto(rows,aid,an,stg),cH:null,cA:null,carregandoCh:ESPN(),h2h:null,carregandoH2H:true};
     renderPre();
-    if(ESPN()){const [cH,cA]=await Promise.all([chances(jh,hid).catch(()=>null),chances(ja,aid).catch(()=>null)]);
-      if(ANL&&String(ANL.ev.EVENT_ID)===String(id)){ANL.cH=cH;ANL.cA=cA;ANL.carregandoCh=false;renderPre()}}
+    const [cH,cA,h2h]=await Promise.all([ESPN()?chances(jh,hid).catch(()=>null):null,ESPN()?chances(ja,aid).catch(()=>null):null,confrontos(ev,hid,aid,res).catch(()=>({n:0,js:[]}))]);
+    if(ANL&&String(ANL.ev.EVENT_ID)===String(id)){ANL.cH=cH;ANL.cA=cA;ANL.carregandoCh=false;ANL.h2h=h2h;ANL.carregandoH2H=false;renderPre()}
   }catch(e){$('#pre').innerHTML='<div class="empty">Erro na análise: '+esc(e.message)+'</div>'}
 }
 async function reavaliarEscalacao(){
   if(!ANL||!ESPN()||ANL.ev.LIVE||ANL.ev.FT)return;
   const res=await resumoJogo(ANL.ev).catch(()=>null);if(!res||!ANL)return;
-  const antes=ANL.res&&ANL.res.h.conf&&ANL.res.a.conf,depois=res.h.conf&&res.a.conf;ANL.res=res;
+  const antes=ANL.res&&ANL.res.h.conf&&ANL.res.a.conf,depois=res.h.conf&&res.a.conf;if(!res.serie||!res.serie.length)res.serie=ANL.res&&ANL.res.serie;ANL.res=res;
   if(antes!==depois&&!document.activeElement?.classList?.contains('oddv'))renderPre();
 }
 function renderPre(){
@@ -750,17 +801,32 @@ function renderPre(){
   const dH=desc(jh),dA=desc(ja);
   // chances criadas: gols x xG estimado
   const sust=c=>{if(!c)return '';const d=c.gF-c.xgF,rel=c.xgF?d/c.xgF:0;return Math.abs(rel)<0.25?'Gols compatíveis com as chances criadas.':(d>0?'Marcou acima do esperado pelas chances: pode não se sustentar.':'Marcou abaixo do esperado pelas chances: tende a melhorar.')};
-  if(cH&&sust(cH).includes('acima'))dc.riscos.push(hn+' marcou acima do xG estimado nos últimos '+cH.n+' (resultado pode não se sustentar).');
-  if(cA&&sust(cA).includes('acima'))dc.riscos.push(an+' marcou acima do xG estimado nos últimos '+cA.n+'.');
+  const cHs=cH&&cH.n?cH:null,cAs=cA&&cA.n?cA:null;
+  if(cHs&&sust(cHs).includes('acima'))dc.riscos.push(hn+' marcou acima do xG estimado nos últimos '+cHs.n+' (resultado pode não se sustentar).');
+  if(cAs&&sust(cAs).includes('acima'))dc.riscos.push(an+' marcou acima do xG estimado nos últimos '+cAs.n+'.');
   if(dH!==null&&dH<=3)dc.riscos.push(hn+' teve só '+dH+' dias de descanso.');if(dA!==null&&dA<=3)dc.riscos.push(an+' teve só '+dA+' dias de descanso.');
   if(r.m.H>=0.55)dc.favor.push('Modelo dá '+pc(r.m.H)+' para o '+hn+'.');if(r.m.A>=0.5)dc.favor.push('Modelo dá '+pc(r.m.A)+' para o '+an+'.');
   if(mh.W>=60)dc.favor.push(hn+' venceu '+mh.W+'% dos últimos '+mh.n+'.');if(ma.L>=50)dc.favor.push(an+' perdeu '+ma.L+'% dos últimos '+ma.n+'.');
+  // escalação: titular / misto / reserva + estrelas
+  const tH=tipoEscalacao(res?res.h:null,cH&&cH.el),tA=tipoEscalacao(res?res.a:null,cA&&cA.el);
+  const eH=comentarioEstrelas(hn,res?res.h:null,cH&&cH.el),eA=comentarioEstrelas(an,res?res.a:null,cA&&cA.el);
+  [[hn,tH],[an,tA]].forEach(([n,t])=>{if(t.cls==='res')dc.riscos.push(n+' entra com time reserva ('+t.k+' de '+t.t+' titulares): o modelo, baseado no time habitual, pode superestimá-lo.');if(t.cls==='mis')dc.riscos.push(n+' entra com time misto ('+t.k+' de '+t.t+' titulares).')});
+  [...eH,...eA].filter(x=>x.includes('desfalque')).forEach(x=>dc.riscos.push(x));
+  const chip=t=>'<span class="ec '+t.cls+'">'+esc(t.tag)+(t.k!==undefined?' · '+t.k+'/'+t.t:'')+'</span>';
+  setTimeout(()=>{if($('#escH'))$('#escH').innerHTML=chip(tH);if($('#escA'))$('#escA').innerHTML=chip(tA)},0);
+  // confronto direto
+  const H2=ANL.h2h,favH2=H2&&H2.n?(H2.fav==='h'?hn:H2.fav==='a'?an:null):null;
+  if(H2&&H2.n>=3&&favH2)dc.favor.push('Confronto direto favorece o '+favH2+' ('+(H2.fav==='h'?H2.hW:H2.aW)+' vitórias em '+H2.n+' jogos).');
+  const h2hHTML=()=>{if(ANL.carregandoH2H)return '<p class="note"><span class="spin"></span> Buscando confrontos diretos…</p>';if(!H2||!H2.n)return '<p class="note">Nenhum confronto direto encontrado nas últimas temporadas da fonte.</p>';
+    return '<div class="form">'+H2.js.map(j=>{const c=j.gH>j.gA?'W':j.gH<j.gA?'L':'D';return '<span class="f '+c+'" title="'+esc(new Date(j.data*1000).toLocaleDateString('pt-BR'))+' '+esc(j.casaH?hn+' '+j.gH+'-'+j.gA+' '+an:an+' '+j.gA+'-'+j.gH+' '+hn)+'">'+({W:'V',D:'E',L:'D'})[c]+'</span>'}).join('')+'</div>'+
+      '<p class="note">Do lado do '+esc(hn)+': <b>'+H2.hW+'V '+H2.D+'E '+H2.aW+'D</b> nos últimos '+H2.n+' confrontos · gols '+H2.gH+' x '+H2.gA+'. '+(favH2?'<b>Favorito pelo histórico: '+esc(favH2)+'.</b>':'Histórico equilibrado, sem favorito claro.')+(H2.n<4?' Amostra pequena.':'')+'</p>'+
+      '<table>'+H2.js.map(j=>'<tr><td>'+esc(new Date(j.data*1000).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}))+'</td><td>'+esc(j.casaH?hn+' x '+an:an+' x '+hn)+'</td><td class="n"><span class="res '+(j.gH>j.gA?'W':j.gH<j.gA?'L':'D')+'">'+(j.casaH?j.gH+'-'+j.gA:j.gA+'-'+j.gH)+'</span></td></tr>').join('')+'</table>'};
   // stake
   const stk=dc.best&&dc.d==='valor'?stakeSugerida(dc.best.p,dc.best.o.odd):null;
   const dm=ch.mot-ca.mot;
   const motTxt=Math.abs(dm)<0.15?'O jogo tem peso parecido para os dois lados.':'O jogo vale mais para o '+(dm>0?hn:an)+' ('+(dm>0?ch.tag:ca.tag).toLowerCase()+') do que para o '+(dm>0?an:hn)+' ('+(dm>0?ca.tag:ch.tag).toLowerCase()+').';
   const formaTxt=(n,m,x)=>n+' fez '+m.ppg.toFixed(2)+' pontos por jogo nos últimos '+m.n+' ('+m.W+'% de vitórias), com '+m.gf.toFixed(2)+' gols marcados e '+m.ga.toFixed(2)+' sofridos por jogo'+(x.seq.length>1?'; '+x.seq.slice(0,-1).join(', '):'')+'.';
-  const leitura=motTxt+' Motivação não garante resultado: entra só como ajuste pequeno no modelo. '+formaTxt(hn,mh,xh)+' '+formaTxt(an,ma,xa)+' O modelo projeta '+f2(r.lh)+' x '+f2(r.la)+' gols esperados.';
+  const leitura=motTxt+' Motivação não garante resultado: entra só como ajuste pequeno no modelo. '+formaTxt(hn,mh,xh)+' '+formaTxt(an,ma,xa)+' O modelo projeta '+f2(r.lh)+' x '+f2(r.la)+' gols esperados.'+(H2&&H2.n?' No confronto direto, '+(favH2?'o '+favH2+' leva vantagem ('+H2.hW+'V '+H2.D+'E '+H2.aW+'D do lado do '+hn+').':'o histórico está equilibrado ('+H2.hW+'V '+H2.D+'E '+H2.aW+'D).'):'')+(tH.cls==='res'||tH.cls==='mis'?' '+hn+': '+tH.tag.toLowerCase()+'.':'')+(tA.cls==='res'||tA.cls==='mis'?' '+an+': '+tA.tag.toLowerCase()+'.':'');
   const trTxt=(n,x)=>{if(!x.ult)return '';const t=x.tr[x.ult],s=t.W+t.D+t.L;return s>=3?'<p class="note">Depois de '+nomeR[x.ult]+' (último jogo), o '+esc(n)+' teve '+t.W+'V '+t.D+'E '+t.L+'D ('+s+' casos).</p>':''};
   const comboRows=COMBOS.map(([nm,fh,fm])=>{const hh=jh.length?Math.round(jh.filter(j=>fh(j.gf,j.ga)).length/jh.length*100):0,aa=ja.length?Math.round(ja.filter(j=>fh(j.ga,j.gf)).length/ja.length*100):0,mm=Math.round(r.sum(fm)*100),fo=mm>=55&&hh>=50&&aa>=50;
     return '<tr'+(fo?' class="forte"':'')+'><td>'+esc(nm)+(fo?' <span class="tag hot">combina</span>':'')+'</td><td class="n">'+hh+'%</td><td class="n">'+aa+'%</td><td class="n"><b>'+mm+'%</b></td></tr>'}).join('');
@@ -769,14 +835,14 @@ function renderPre(){
   const janTab=(n,js,id)=>{const mn=mesmoNivel(js,rows,{id,nome:n});return '<div><h4>'+esc(n)+'</h4><div class="scroll"><table class="med"><thead><tr><th>Jogos</th><th class="n">Geral</th><th class="n">Casa</th><th class="n">Fora</th></tr></thead><tbody>'+
     [5,10,20].map(k=>'<tr><td>Últimos '+k+'</td><td class="n">'+jan(js,k)+'</td><td class="n">'+jan(js,k,true)+'</td><td class="n">'+jan(js,k,false)+'</td></tr>').join('')+'</tbody></table></div>'+
     '<p class="note">V-E-D · gols pró/contra por jogo · força média dos adversários (0 = lanterna, 100 = líder).'+(mn?' Contra times de nível parecido: '+mn.W+'V '+mn.D+'E '+mn.L+'D ('+mn.n+' jogos).':'')+'</p></div>'};
-  const chTab=()=>{if(ANL.carregandoCh)return '<p class="note"><span class="spin"></span> Buscando finalizações dos últimos 10 jogos…</p>';if(!cH&&!cA)return '<p class="note">Finalizações por jogo não disponíveis nesta fonte. xG não verificado.</p>';
-    const v=(c,f)=>c?f(c):'—';const lin=(l,f)=>'<tr><td>'+l+'</td><td class="n">'+v(cH,f)+'</td><td class="n">'+v(cA,f)+'</td></tr>';
+  const chTab=()=>{if(ANL.carregandoCh)return '<p class="note"><span class="spin"></span> Buscando finalizações dos últimos 10 jogos…</p>';if(!cHs&&!cAs)return '<p class="note">Finalizações por jogo não disponíveis nesta fonte. xG não verificado.</p>';
+    const v=(c,f)=>c?f(c):'—';const lin=(l,f)=>'<tr><td>'+l+'</td><td class="n">'+v(cHs,f)+'</td><td class="n">'+v(cAs,f)+'</td></tr>';
     return '<div class="scroll"><table class="med"><thead><tr><th></th><th class="n">'+esc(hn)+'</th><th class="n">'+esc(an)+'</th></tr></thead><tbody>'+
       lin('Jogos com estatística',c=>c.n)+lin('Finalizações por jogo',c=>f2(c.sh))+lin('No alvo por jogo',c=>f2(c.sot))+lin('Finalizações sofridas',c=>f2(c.shA))+lin('No alvo sofridas',c=>f2(c.sotA))+
       lin('Posse média',c=>Math.round(c.pos)+'%')+lin('Escanteios por jogo',c=>f2(c.esc))+lin('Cartões por jogo',c=>f2(c.cart))+
       lin('Gols x xG estimado (pró)',c=>c.gF+' x '+f2(c.xgF))+lin('Gols x xG estimado (contra)',c=>c.gA+' x '+f2(c.xgA))+'</tbody></table></div>'+
-      '<p class="note">'+(cH?'<b>'+esc(hn)+':</b> '+sust(cH)+' ':'')+(cA?'<b>'+esc(an)+':</b> '+sust(cA):'')+'</p>'+
-      (cH&&cA?'<p class="note">Estilos: '+esc(hn)+' com '+Math.round(cH.pos)+'% de posse média contra '+esc(an)+' com '+Math.round(cA.pos)+'%. Posse alta só pesa se vier com finalizações no alvo.</p>':'')+
+      '<p class="note">'+(cHs?'<b>'+esc(hn)+':</b> '+sust(cHs)+' ':'')+(cAs?'<b>'+esc(an)+':</b> '+sust(cAs):'')+'</p>'+
+      (cHs&&cAs?'<p class="note">Estilos: '+esc(hn)+' com '+Math.round(cHs.pos)+'% de posse média contra '+esc(an)+' com '+Math.round(cAs.pos)+'%. Posse alta só pesa se vier com finalizações no alvo.</p>':'')+
       '<p class="note">xG estimado = conta própria a partir de finalizações e chutes no alvo (não é o xG oficial de provedores).</p>'};
   const escTxt=(n,x)=>!res?'<p class="note"><b>'+esc(n)+':</b> não verificado na fonte.</p>':x.conf?'<p class="note"><b>'+esc(n)+' (confirmada):</b> '+esc(x.nomes.join(', '))+'</p>':'<p class="note"><b>'+esc(n)+':</b> escalação ainda não confirmada.</p>';
   const lesTxt=!res||!res.les?'<p class="note">Lesões e suspensões: <b>não verificado</b> (a fonte não informou). Confira antes de entrar, principalmente goleiro, zaga, meio e artilheiro.</p>':
@@ -822,7 +888,11 @@ function renderPre(){
      '<p class="note">Probabilidade alta não é o mesmo que valor: confira o EV na tabela de odds.</p></div>'+
    '<div class="sec"><h3>1 e 2 · Time e adversário (5, 10 e 20 jogos)</h3><div class="two">'+janTab(hn,jh,ANL.hid)+janTab(an,ja,ANL.aid)+'</div><p class="note">Não conclua só pela posição na tabela: compare com a força dos adversários enfrentados.</p></div>'+
    '<div class="sec"><h3>4 · Chances criadas (últimos 10)</h3>'+chTab()+'</div>'+
-   '<div class="sec"><h3>3 · Escalação, lesões e suspensões</h3>'+escTxt(hn,res?res.h:null)+escTxt(an,res?res.a:null)+lesTxt+(res?'<p class="note">O app reconfere a escalação a cada atualização.</p>':'')+'</div>'+
+   '<div class="sec"><h3>3 · Escalação, estrelas e desfalques</h3><div class="two">'+
+     [[hn,tH,eH,cH],[an,tA,eA,cA]].map(([n,t,e,c])=>'<div class="escbox '+t.cls+'"><div class="eh"><b>'+esc(n)+'</b>'+chip(t)+'</div><p class="note">'+esc(t.txt)+'</p>'+
+       (e.length?'<p class="note"><b>Estrelas:</b></p><ul class="est">'+e.map(x=>'<li class="'+(x.includes('desfalque')?'des':x.includes('começa jogando')?'ok':'')+'">'+esc(x)+'</li>').join('')+'</ul>':(ANL.carregandoCh?'<p class="note"><span class="spin"></span> Lendo escalações dos últimos 10 jogos…</p>':''))+
+       (c&&c.el&&c.el.base.length?'<p class="note">Time base ('+c.el.n+' jogos): '+esc(c.el.base.map(p=>p.nome).join(', '))+'.</p>':'')+'</div>').join('')+'</div>'+
+     escTxt(hn,res?res.h:null)+escTxt(an,res?res.a:null)+lesTxt+(res?'<p class="note">O app reconfere a escalação a cada atualização.</p>':'')+'</div>'+
    '<div class="sec"><h3>5 · Contexto da partida</h3><div class="kpis">'+
      '<div class="kpi"><span>Competição</span><b style="font-size:17px">'+esc(ev._h.liga)+'</b></div><div class="kpi"><span>Fase</span><b style="font-size:17px">'+esc((ev.ROUND||'').trim()||'—')+'</b></div>'+
      '<div class="kpi"><span>Descanso '+esc(hn)+'</span><b>'+(dH??'—')+' dias</b></div><div class="kpi"><span>Descanso '+esc(an)+'</span><b>'+(dA??'—')+' dias</b></div>'+
@@ -839,6 +909,7 @@ function renderPre(){
    '<div class="sec"><h3>9 · Ficha da partida</h3><div class="scroll"><table class="med ficha">'+ficha.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td>'+esc(v)+'</td></tr>').join('')+'</table></div>'+
      '<div class="three"><div><h4>Fatos confirmados</h4><ul>'+fatos.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div><h4>Estimativas</h4><ul>'+estim.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div><h4>Incertezas</h4><ul>'+incert.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div></div>'+
      '<button class="tg" id="copiaFicha">Copiar ficha</button> <span class="note" id="copiado"></span></div>'+
+   '<div class="sec"><h3>Confronto direto: '+esc(hn)+' x '+esc(an)+'</h3>'+h2hHTML()+'</div>'+
    '<div class="sec two">'+[[hn,jh],[an,ja]].map(([n,js])=>'<div><h3 style="margin:0 0 6px">'+esc(n)+' · últimos '+js.length+'</h3>'+formBox(js)+tab(js)+'</div>').join('')+'</div>'+
    '<p class="note" style="padding:0 18px 16px">Apostas envolvem risco de perda. Não aposte dinheiro de despesas essenciais. Nenhum modelo garante resultado.</p>';
   // eventos
