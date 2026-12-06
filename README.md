@@ -4,6 +4,8 @@ Poseidon analisa jogos de futebol do Brasil e do mundo: últimos 20 jogos de cad
 
 Ao vivo: índice de pressão, chance de gol em 10 min, bola piscando em vermelho (perto do gol) e verde (gol), filtros "Ao vivo" e "Pressionando".
 
+Checklist profissional (docs/): decisão automática (Possível valor / Aguardar informações / Sem aposta), odds e EV por mercado e casa, janelas 5/10/20 casa-fora, chances criadas, escalação e lesões, descanso, banca com limites e Kelly/4, registro com ROI e yield, ficha da partida.
+
 Pré-jogo: Poisson com correção Dixon-Coles, decaimento por data, ajuste pela força do adversário, mistura com odds (ESPN ou digitadas), entradas de maior acerto, comentários de importância, médias e combinações dos últimos 20 jogos.
 
 - Dados: API pública da ESPN (sem chave), com opção de FlashLive Sports (Meus Resultados) ou API-Football.
