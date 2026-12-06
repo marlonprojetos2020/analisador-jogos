@@ -183,7 +183,7 @@ td.n{text-align:right;white-space:nowrap}
 .decisao.nao{border-color:var(--L);background:light-dark(#fff1f2,#2a0d14)}.decisao.nao b{color:var(--L)}
 .stake{font-size:15px}.stake b{display:inline;font-size:18px;color:var(--ink);margin:0}
 table.odds input{width:70px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-size:16px;text-align:right}
-.ev.pos{color:var(--W)}.ev.mid{color:var(--D)}.ev.neg{color:var(--L)}
+.ev.warn{color:var(--mut);text-decoration:line-through}.ev.pos{color:var(--W)}.ev.mid{color:var(--D)}.ev.neg{color:var(--L)}
 .mini-btn{min-height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:0 10px;cursor:pointer}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.bgrid label{font-size:12px;color:var(--mut);display:grid;gap:4px}
 .three{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}.three h4,.sec h4{margin:0 0 6px;font-family:Outfit;font-size:15px}.three ul{margin:0;padding-left:18px;font-size:13px}
@@ -741,9 +741,9 @@ function renderPre(){
   // tabela de odds e EV
   const om=oddsJogo(ev.EVENT_ID);
   const mrows=dc.avaliados.map(x=>{const ins=casas.map((c,i)=>'<td class="n"><input class="oddv" inputmode="decimal" data-k="'+x.k+'" data-i="'+i+'" value="'+esc((om.m[x.k]||[])[i]||'')+'" placeholder="—" aria-label="Odd '+esc(x.n)+' '+esc(c)+'"></td>').join('');
-    const evc=x.o?(x.ev>=0.05?'pos':x.ev>=0?'mid':'neg'):'';
+    const divg=x.o&&Math.abs(x.p-x.imp)>0.15,evc=x.o?(divg?'warn':x.ev>=0.05?'pos':x.ev>=0?'mid':'neg'):'';
     return '<tr'+(dc.best&&dc.best.k===x.k&&dc.d==='valor'?' class="forte"':'')+'><td>'+esc(x.n.replace('mandante',hn).replace('visitante',an))+'</td><td class="n">'+pc(x.p)+'<br><span class="note">justa '+(1/x.p).toFixed(2)+'</span></td>'+ins+
-      '<td class="n">'+(x.o?pc(x.imp)+'<br><span class="note">'+esc(x.o.casa)+' '+x.o.odd.toFixed(2)+'</span>':'—')+'</td><td class="n"><b class="ev '+evc+'">'+(x.o?(x.ev>=0?'+':'')+(x.ev*100).toFixed(1)+'%':'—')+'</b></td>'+
+      '<td class="n">'+(x.o?pc(x.imp)+'<br><span class="note">'+esc(x.o.casa)+' '+x.o.odd.toFixed(2)+'</span>':'—')+'</td><td class="n"><b class="ev '+evc+'">'+(x.o?(x.ev>=0?'+':'')+(x.ev*100).toFixed(1)+'%':'—')+'</b>'+(divg?'<br><span class="note">divergente: confira</span>':'')+'</td>'+
       '<td class="n">'+(x.o?'<button class="mini-btn" data-reg="'+x.k+'">Registrar</button>':'')+'</td></tr>'}).join('');
   const marg=mk?'Margem da casa no 1X2: '+(mk.margem*100).toFixed(1)+'% · implícitas normalizadas '+mk.p.map(pc).join(' / ')+'.':'Informe 1, X e 2 para ver a margem da casa.';
   const formBox=js=>'<div class="form">'+js.map(j=>'<span class="f '+j.res+'" title="'+esc((j.casa?'vs ':'@ ')+j.adv+' '+j.gf+'-'+j.ga)+'">'+lbl[j.res]+'</span>').join('')+'</div>';
