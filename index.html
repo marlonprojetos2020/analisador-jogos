@@ -393,7 +393,7 @@ async function varrer(){
     try{const [jh,ja]=await Promise.all([ultimosLeve(pid(e,'HOME'),nome(e,'HOME'),e),ultimosLeve(pid(e,'AWAY'),nome(e,'AWAY'),e)]);SCAN[e.EVENT_ID]=classificar(e,jh,ja)}catch(err){SCAN[e.EVENT_ID]={fav:null,inv:{h:0,a:0},zeb:0}}
     feito++;$('#upd').textContent='Varrendo históricos: '+feito+'/'+tot+' jogos';if(feito%4===0||feito===tot)render()}};
   await Promise.all([trab(),trab(),trab(),trab()]);
-  varrendo=false;$('#upd').textContent='Varredura concluída: '+tot+' jogos';render();
+  varrendo=false;if(tot)$('#upd').textContent='Varredura concluída: '+Object.keys(SCAN).length+' jogos analisados';render();
 }
 const passa=e=>{const s=SCAN[e.EVENT_ID];if(!soFav&&!soInv&&!soZeb)return true;if(!s)return false;
   return (!soFav||s.fav)&&(!soInv||Math.max(s.inv.h,s.inv.a)>=10)&&(!soZeb||s.zeb>0)};
